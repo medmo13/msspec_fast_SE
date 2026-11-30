@@ -5,9 +5,11 @@ import csv, json, pathlib, shutil, statistics as st, subprocess, re
 H = pathlib.Path(__file__).resolve().parents[1]; ROOT = H.parents[1]; D = H/'data'
 for f in ['full_summary.csv', 'full_records.jsonl', 'timeout_records.jsonl']:
     if (ROOT/'review/work/testplan'/f).exists(): shutil.copy(ROOT/'review/work/testplan'/f, D/f)
+for s, t in [('lz2_records.jsonl', 'order2_records.jsonl'), ('lz2_summary.csv', 'order2_summary.csv')]:   # order-2 rerun
+    if (ROOT/'review/work/testplan'/s).exists(): shutil.copy(ROOT/'review/work/testplan'/s, D/t)
 import subprocess as _sp; _sp.run([str(ROOT/'fresh/.venv/bin/python'), str(H/'scripts/wall_summary.py')], check=True)
 R = list(csv.DictReader(open(D/'full_summary_wall.csv')))  # times = median wall clock (process start to exit); print('columns:', list(R[0]))
-REC = [json.loads(l) for l in open(D/'full_records.jsonl')]
+REC = [json.loads(l) for l in open(D/'all_records.jsonl')]   # full_records.jsonl with order 2 replaced (wall_summary.py)
 print('record keys:', sorted(set().union(*[r.keys() for r in REC])))
 KE = json.load(open(D/'ke.json'))
 num = lambda v: float(v) if v and not v.startswith('skip') and v != 'timeout' else None
@@ -106,7 +108,9 @@ for a, b, n in [('van1', 'dp1', 'Van'), ('par8', 'dp8', 'Par')]:
 for n, w in [(50, 'Fifty'), (83, 'EightyThree')]:
     put(f'memRAeight{w}', g((8*45*45+1)*n**3/1e9))  # full triple table, (8 NLAM^2+1) N^3 bytes, NLAM=45
 SJ = json.load(open(D/'stream.json')); put('gapMed', f"{SJ['gap_median']:.2f}"); put('gapMin', f"{SJ['gap_min']:.2f}"); put('gapMax', f"{SJ['gap_max']:.2f}")
-put('nStream', len(SJ['streamed_cases'])); put('nStreamAtoms', ' and '.join(sorted({str(next(int(r['natoms']) for r in R if r['mat'] == m and r['planes'] == p)) for m, p, _, _ in SJ['streamed_cases']}, key=int)))
+put('nStream', len(SJ['streamed_cases'])); so = sorted({int(c[3]) for c in SJ['streamed_cases']})
+put('nStreamOrders', ', '.join(map(str, so[:-1])) + ' and ' + str(so[-1]) if len(so) > 1 else str(so[0]))
+put('nCasesTwo', sum(1 for r in R if r['order'] == '2'));put('nStreamAtoms', ' and '.join(sorted({str(next(int(r['natoms']) for r in R if r['mat'] == m and r['planes'] == p)) for m, p, _, _ in SJ['streamed_cases']}, key=int)))
 put('nCmp', sum(1 for r in R if r.get('dp_van_max') or r.get('dp_par_max'))); put('nNoCmp', sum(1 for r in R if not (r.get('dp_van_max') or r.get('dp_par_max'))))
 put('nTheta', 141)  # fixed by the scan definition (linspace(-70, 70, 141)) in msspec/calculator.py
 with open(H/'numbers.tex', 'w') as f:

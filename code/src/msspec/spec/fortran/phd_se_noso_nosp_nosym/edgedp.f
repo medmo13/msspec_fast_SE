@@ -39,6 +39,155 @@ C  CM=min(NTHOUT,NDIF-1):  S(j->l,c+off(i,j,l)) += Fp(i,j,l) S(i->j,c),
 C  dropped if c+off > CM.  First edges (emitter->a_1) start at c=0.
 C  The result added to PF_Q is the sum over c.  IFWD=0 gives CM=0, off=0.
 C
+C  Lazy order 2 (2026-11-30): for NDIF=2 only the triples (emitter,j,l)
+C  are needed, since S_1 is zero outside the edges leaving the emitter.
+C  They are built per middle atom j in the slab loop (N**2 triples, no
+C  N**3 table).  MSSPEC_EDGEDP_LAZY2=0 switches it off.
+C
+C  Table cache (2026-11-30): see EDGEDP_CACHE_MOD.
+C
+C=======================================================================
+C
+      MODULE EDGEDP_CACHE_MOD
+C  The triple table Fp(i,j,l) depends on the cluster, the energy and the
+C  t-matrices, not on the emitter and not on the detector direction.  It
+C  is kept between calls of EDGEDP_RUN / EDGEDP_RUN_G in one process and
+C  reused when every input it was built from is exactly equal.
+C  MSSPEC_EDGEDP_CACHE=0 switches the cache off.
+        IMPLICIT NONE
+        LOGICAL :: EC_VALID = .FALSE.
+        INTEGER :: EC_NA=0,EC_NL=0,EC_NLAM=0,EC_JE=0,EC_LF2=0
+        INTEGER :: EC_IFWD=0,EC_NPROT=0,EC_ISPH=0
+        COMPLEX :: EC_VK=(0.,0.)
+        REAL :: EC_VK2=0.,EC_ZSURF=0.,EC_RSJ=0.
+        INTEGER, ALLOCATABLE :: EC_LIST(:),EC_ATY(:),EC_LMX(:),EC_IBW(:)
+        REAL, ALLOCATABLE :: EC_POS(:,:),EC_UJ2(:),EC_CF(:),EC_CB(:)
+        COMPLEX, ALLOCATABLE :: EC_TL(:,:)
+        COMPLEX, ALLOCATABLE :: EC_FP(:,:,:,:,:)
+        INTEGER*1, ALLOCATABLE :: EC_OFF(:,:,:)
+      CONTAINS
+C
+        LOGICAL FUNCTION EC_MATCH(NA,NL,NLAM,JE,LF2,IFWD,ISPH,NPROT,
+     &LIST,ATY,IBW,ZSURF,COSF,COSB)
+          USE COOR_MOD
+          USE TRANS_MOD
+          USE DEBWAL_MOD
+          INTEGER NA,NL,NLAM,JE,LF2,IFWD,ISPH,NPROT
+          INTEGER LIST(NA),ATY(NA),IBW(NPROT)
+          REAL ZSURF,COSF(NPROT),COSB(NPROT)
+          INTEGER K,KT,LL
+          EC_MATCH=.FALSE.
+          IF(.NOT.EC_VALID) RETURN
+          IF(.NOT.ALLOCATED(EC_FP)) RETURN
+          IF(EC_NA.NE.NA.OR.EC_NL.NE.NL.OR.EC_NLAM.NE.NLAM) RETURN
+          IF(EC_JE.NE.JE.OR.EC_LF2.NE.LF2.OR.EC_IFWD.NE.IFWD) RETURN
+          IF(EC_ISPH.NE.ISPH.OR.EC_NPROT.NE.NPROT) RETURN
+          IF(EC_VK.NE.VK(JE).OR.EC_VK2.NE.VK2(JE)) RETURN
+          IF(EC_ZSURF.NE.ZSURF.OR.EC_RSJ.NE.RSJ) RETURN
+          DO K=1,NL
+            IF(EC_LIST(K).NE.LIST(K)) RETURN
+          ENDDO
+          DO K=1,NA
+            IF(EC_ATY(K).NE.ATY(K)) RETURN
+          ENDDO
+          DO K=1,NL
+            DO KT=1,3
+              IF(EC_POS(KT,K).NE.SYM_AT(KT,LIST(K))) RETURN
+            ENDDO
+          ENDDO
+          DO KT=1,NPROT
+            IF(EC_LMX(KT).NE.LMAX(KT,JE)) RETURN
+            IF(EC_IBW(KT).NE.IBW(KT)) RETURN
+            IF(EC_UJ2(KT).NE.UJ2(KT)) RETURN
+            IF(EC_CF(KT).NE.COSF(KT).OR.EC_CB(KT).NE.COSB(KT)) RETURN
+            DO LL=0,LMAX(KT,JE)
+              IF(EC_TL(LL,KT).NE.TL(LL,1,KT,JE)) RETURN
+            ENDDO
+          ENDDO
+          EC_MATCH=.TRUE.
+        END FUNCTION EC_MATCH
+C
+        SUBROUTINE EC_STORE(NA,NL,NLAM,JE,LF2,IFWD,ISPH,NPROT,
+     &LIST,ATY,IBW,ZSURF,COSF,COSB)
+C  Record the key of the table now held in EC_FP / EC_OFF.
+          USE COOR_MOD
+          USE TRANS_MOD
+          USE DEBWAL_MOD
+          INTEGER NA,NL,NLAM,JE,LF2,IFWD,ISPH,NPROT
+          INTEGER LIST(NA),ATY(NA),IBW(NPROT)
+          REAL ZSURF,COSF(NPROT),COSB(NPROT)
+          INTEGER K,KT,LL,LMX
+          IF(ALLOCATED(EC_LIST)) DEALLOCATE(EC_LIST,EC_ATY,EC_LMX,
+     &EC_IBW,EC_POS,EC_UJ2,EC_CF,EC_CB,EC_TL)
+          LMX=0
+          DO KT=1,NPROT
+            LMX=MAX(LMX,LMAX(KT,JE))
+          ENDDO
+          ALLOCATE(EC_LIST(NA),EC_ATY(NA),EC_LMX(NPROT),EC_IBW(NPROT))
+          ALLOCATE(EC_POS(3,NL),EC_UJ2(NPROT),EC_CF(NPROT),EC_CB(NPROT))
+          ALLOCATE(EC_TL(0:LMX,NPROT))
+          EC_NA=NA
+          EC_NL=NL
+          EC_NLAM=NLAM
+          EC_JE=JE
+          EC_LF2=LF2
+          EC_IFWD=IFWD
+          EC_ISPH=ISPH
+          EC_NPROT=NPROT
+          EC_VK=VK(JE)
+          EC_VK2=VK2(JE)
+          EC_ZSURF=ZSURF
+          EC_RSJ=RSJ
+          EC_LIST=LIST
+          EC_ATY=ATY
+          DO K=1,NL
+            DO KT=1,3
+              EC_POS(KT,K)=SYM_AT(KT,LIST(K))
+            ENDDO
+          ENDDO
+          EC_TL=(0.,0.)
+          DO KT=1,NPROT
+            EC_LMX(KT)=LMAX(KT,JE)
+            EC_IBW(KT)=IBW(KT)
+            EC_UJ2(KT)=UJ2(KT)
+            EC_CF(KT)=COSF(KT)
+            EC_CB(KT)=COSB(KT)
+            DO LL=0,LMAX(KT,JE)
+              EC_TL(LL,KT)=TL(LL,1,KT,JE)
+            ENDDO
+          ENDDO
+          EC_VALID=.TRUE.
+        END SUBROUTINE EC_STORE
+C
+        SUBROUTINE EC_DROP()
+          IF(ALLOCATED(EC_FP)) DEALLOCATE(EC_FP)
+          IF(ALLOCATED(EC_OFF)) DEALLOCATE(EC_OFF)
+          EC_VALID=.FALSE.
+        END SUBROUTINE EC_DROP
+C
+        SUBROUTINE EC_SWITCHES(NDIF,ISPEED,IDCM,LAZY2,USEC)
+C  Read MSSPEC_EDGEDP_LAZY2 and MSSPEC_EDGEDP_CACHE (default on, '0'
+C  switches off).  The cache needs ISPEED=1 and IDCM=0: otherwise the
+C  table build writes global Debye-Waller arrays that a hit would skip.
+          INTEGER NDIF,ISPEED,IDCM
+          LOGICAL LAZY2,USEC
+          CHARACTER*8 S
+          INTEGER SL,SS
+          LAZY2=NDIF.EQ.2
+          CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_LAZY2',S,SL,SS)
+          IF(SS.EQ.0.AND.SL.GE.1) THEN
+            IF(S(1:1).EQ.'0') LAZY2=.FALSE.
+          ENDIF
+          USEC=(ISPEED.EQ.1).AND.(IDCM.EQ.0)
+          CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_CACHE',S,SL,SS)
+          IF(SS.EQ.0.AND.SL.GE.1) THEN
+            IF(S(1:1).EQ.'0') USEC=.FALSE.
+          ENDIF
+        END SUBROUTINE EC_SWITCHES
+      END MODULE EDGEDP_CACHE_MOD
+C
+C=======================================================================
+C
       SUBROUTINE EDGEDP_CHECK(ND0,OK)
 C
       USE APPROX_MOD
@@ -110,8 +259,12 @@ C
       USE OMP_LIB
       USE OMP_SE_MOD, ONLY : OMP_SE_THREAD_INIT
 C
+      USE EDGEDP_CACHE_MOD
+C
       INTEGER IATL,JE,NTOMP
       REAL ZSURF
+      LOGICAL LAZY2,USEC,HIT
+      INTEGER IONLY
 C
       INTEGER NA,NL,KTYP,KNUM,KATL,I,J,L,K,IA,IB,IR,IM,MU1,MU,MUI,MUO
       INTEGER LF,MFS,IROW,MU1MAX,NN,KORD,JTYPJ,KTYPL,LAMI,LAMO,NR,JTYPL
@@ -202,6 +355,25 @@ C
       IF(STRSTAT.EQ.0.AND.STRLEN.GE.1) THEN
         IF(STRENV(1:1).EQ.'1') STREAM=.TRUE.
       ENDIF
+C  Lazy order 2 and table cache (header comment)
+      CALL EC_SWITCHES(NDIF,ISPEED,IDCM,LAZY2,USEC)
+      HIT=.FALSE.
+      IF(USEC) HIT=EC_MATCH(NA,NL,3,JE,LF2,IFWD,ISPHER,N_PROT,LIST,ATY,
+     &IBWD,ZSURF,COSF,COSB)
+      IF(.NOT.HIT) CALL EC_DROP()
+      IF(HIT) THEN
+        STREAM=.FALSE.
+        LAZY2=.FALSE.
+        PRINT '(A)','EDGEDP: table cache HIT (triple table reused)'
+      ELSE
+        IF(USEC) PRINT '(A)','EDGEDP: table cache MISS'
+        IF(LAZY2) THEN
+          STREAM=.TRUE.
+          PRINT '(A)','EDGEDP: lazy order 2, triples (emitter,j,l) only'
+        ENDIF
+      ENDIF
+      IONLY=0
+      IF(LAZY2) IONLY=IATL
       NKEEP=0
       IF(STREAM) THEN
         BYTES=16.D0*DBLE(NR)*3.D0*DBLE(NA)**2*DBLE(CM+1)+73.D0*
@@ -216,6 +388,7 @@ C  Keep as many j-slabs as fit in the budget left after the state
         SLB=73.D0*DBLE(NA)**2
         NKEEP=INT(MAX(0.D0,BUDG-BYTES)/SLB)
         NKEEP=MIN(NKEEP,NL)
+        IF(LAZY2) NKEEP=0
         PRINT '(A,I5,A,I5,A,F8.2,A)','EDGEDP: streaming mode, slabs '
      &//'cached ',NKEEP,' of ',NL,' (budget ',BUDG/1.D9,' GB)'
       ENDIF
@@ -258,7 +431,11 @@ C
 C
 C  Triple table Fp(MUo,MUi ; l ; i ; j)  (scalar factors included)
 C
-      IF(.NOT.STREAM) THEN
+      IF(HIT) THEN
+        CALL MOVE_ALLOC(EC_FP,FP)
+        CALL MOVE_ALLOC(EC_OFF,OFFT)
+      ENDIF
+      IF(.NOT.STREAM.AND..NOT.HIT) THEN
       ALLOCATE(FP(3,3,NA,NA,NA),OFFT(NA,NA,NA))
       FP=ZEROC
       OFFT=0
@@ -424,7 +601,7 @@ C  Slab KATL<=NKEEP: built once (order 2), then copied from the cache
             OFFJ=OFFC(:,:,KATL)
           ELSE
             CALL EDGEDP_FPJ(J,NA,NL,LIST,ATY,SX,SY,SZ,SR,STH,SPH,SRHO,
-     &JE,ZSURF,FPJ,OFFJ,COSF,COSB,N_PROT)
+     &JE,ZSURF,FPJ,OFFJ,COSF,COSB,N_PROT,IONLY)
             IF(KATL.LE.NKEEP) THEN
               FPC(:,:,:,:,KATL)=FPJ
               OFFC(:,:,KATL)=OFFJ
@@ -553,6 +730,13 @@ C
      &DBLE(TC4-TC3)/TCR
       PF_EDGEDP=.TRUE.
       PRINT '(A,I5,A,I3)','EDGEDP: ON, atoms ',NL,' NDIF ',NDIF
+C  Keep the full table for the next call (cache)
+      IF(USEC.AND.ALLOCATED(FP)) THEN
+        CALL MOVE_ALLOC(FP,EC_FP)
+        CALL MOVE_ALLOC(OFFT,EC_OFF)
+        IF(.NOT.HIT) CALL EC_STORE(NA,NL,3,JE,LF2,IFWD,ISPHER,N_PROT,
+     &LIST,ATY,IBWD,ZSURF,COSF,COSB)
+      ENDIF
       DEALLOCATE(LIST,ATY,SX,SY,SZ,SR,STH,SPH,SRHO,SOLD,SNEW,COSF,COSB)
       IF(ALLOCATED(FPC)) DEALLOCATE(FPC)
       IF(ALLOCATED(OFFC)) DEALLOCATE(OFFC)
@@ -565,8 +749,9 @@ C
 C=======================================================================
 C
       SUBROUTINE EDGEDP_FPJ(J,NA,NL,LIST,ATY,SX,SY,SZ,SR,STH,SPH,SRHO,
-     &JE,ZSURF,FPJ,OFFJ,COSF,COSB,NPROT)
+     &JE,ZSURF,FPJ,OFFJ,COSF,COSB,NPROT,IONLY)
 C  Triple table slab Fp(MUo,MUi ; l ; i) for one middle atom J.
+C  IONLY>0: only the triples with first atom I=IONLY (lazy order 2).
 C  Must be called from a thread prepared by OMP_SE_THREAD_INIT.
 C
       USE DIM_MOD
@@ -592,7 +777,7 @@ C
       COMPLEX SRHO(NA,NA)
       COMPLEX FPJ(3,3,NA,NA)
       INTEGER*1 OFFJ(NA,NA)
-      INTEGER NPROT,EDGEDP_OFF
+      INTEGER NPROT,EDGEDP_OFF,IONLY
       REAL COSF(NPROT),COSB(NPROT)
       INTEGER IA,I,IB,L,JTYPJ,KTYPL,MUI,MUO,LAMI,LAMO
       COMPLEX IC,ZEROC,RHOIJ,RHOJK,FSC
@@ -607,7 +792,7 @@ C
       JTYPJ=ATY(J)
         DO IA=1,NL
           I=LIST(IA)
-          IF(I.NE.J) THEN
+          IF(I.NE.J.AND.(IONLY.EQ.0.OR.I.EQ.IONLY)) THEN
             DO IB=1,NL
               L=LIST(IB)
               IF(L.NE.J) THEN
@@ -740,9 +925,12 @@ C
       USE PATHFAST_MOD
       USE OMP_LIB
       USE OMP_SE_MOD, ONLY : OMP_SE_THREAD_INIT
+      USE EDGEDP_CACHE_MOD
 C
       INTEGER IATL,JE,NTOMP
       REAL ZSURF
+      LOGICAL LAZY2,USEC,HIT
+      INTEGER IONLY
 C
       INTEGER NA,NL,KTYP,KNUM,KATL,I,J,L,K,IA,IB,IR,IM,MU1,MU,LAMI,LAMO
       INTEGER LF,MFS,IROW,NN,KORD,JTYPJ,KTYPL,NR,NLAM,NU1,NU1MX,MU1MX
@@ -833,6 +1021,25 @@ C
       IF(STRSTAT.EQ.0.AND.STRLEN.GE.1) THEN
         IF(STRENV(1:1).EQ.'1') STREAM=.TRUE.
       ENDIF
+C  Lazy order 2 and table cache (header comment)
+      CALL EC_SWITCHES(NDIF,ISPEED,IDCM,LAZY2,USEC)
+      HIT=.FALSE.
+      IF(USEC) HIT=EC_MATCH(NA,NL,NLAM,JE,LF2,IFWD,ISPHER,N_PROT,LIST,
+     &ATY,IBWD,ZSURF,COSF,COSB)
+      IF(.NOT.HIT) CALL EC_DROP()
+      IF(HIT) THEN
+        STREAM=.FALSE.
+        LAZY2=.FALSE.
+        PRINT '(A)','EDGEDP: table cache HIT (triple table reused)'
+      ELSE
+        IF(USEC) PRINT '(A)','EDGEDP: table cache MISS'
+        IF(LAZY2) THEN
+          STREAM=.TRUE.
+          PRINT '(A)','EDGEDP: lazy order 2, triples (emitter,j,l) only'
+        ENDIF
+      ENDIF
+      IONLY=0
+      IF(LAZY2) IONLY=IATL
       NKEEP=0
       IF(STREAM) THEN
         BYTES=2.D0*8.D0*DBLE(NR)*DBLE(NLAM)*DBLE(NA)**2*DBLE(CM+1)+
@@ -842,6 +1049,7 @@ C  Keep as many j-slabs as fit in the budget left after the state
         SLB=(8.D0*DBLE(NLAM)**2+1.D0)*DBLE(NA)**2
         NKEEP=INT(MAX(0.D0,BUDG-BYTES)/SLB)
         NKEEP=MIN(NKEEP,NL)
+        IF(LAZY2) NKEEP=0
         BYTES=BYTES+SLB*DBLE(NKEEP)
       ENDIF
       PRINT '(A,I2,A,I3,A,A,A,F10.1,A)','EDGEDP: RA order NO=',PF_NO,
@@ -894,7 +1102,11 @@ C
 C
 C  Triple table FP_G(lamO,lamI ; l ; i ; j)  (scalar factors included)
 C
-      IF(.NOT.STREAM) THEN
+      IF(HIT) THEN
+        CALL MOVE_ALLOC(EC_FP,FPG)
+        CALL MOVE_ALLOC(EC_OFF,OFFT)
+      ENDIF
+      IF(.NOT.STREAM.AND..NOT.HIT) THEN
       ALLOCATE(FPG(NLAM,NLAM,NA,NA,NA),OFFT(NA,NA,NA))
       FPG=ZEROC
       OFFT=0
@@ -1064,7 +1276,7 @@ C  Slab KATL<=NKEEP: built once (order 2), then copied from the cache
             OFFJ=OFFC(:,:,KATL)
           ELSE
             CALL EDGEDP_FPJ_G(J,NA,NL,NLAM,LIST,ATY,SX,SY,SZ,SR,STH,
-     &SPH,SRHO,JE,ZSURF,FPJ,OFFJ,COSF,COSB,N_PROT)
+     &SPH,SRHO,JE,ZSURF,FPJ,OFFJ,COSF,COSB,N_PROT,IONLY)
             IF(KATL.LE.NKEEP) THEN
               FPC(:,:,:,:,KATL)=FPJ
               OFFC(:,:,KATL)=OFFJ
@@ -1194,6 +1406,13 @@ C
       PF_EDGEDP=.TRUE.
       PRINT '(A,I5,A,I3,A,I2,A,I3)','EDGEDP: ON, atoms ',NL,' NDIF ',
      &NDIF,' NO ',PF_NO,' NLAM ',NLAM
+C  Keep the full table for the next call (cache)
+      IF(USEC.AND.ALLOCATED(FPG)) THEN
+        CALL MOVE_ALLOC(FPG,EC_FP)
+        CALL MOVE_ALLOC(OFFT,EC_OFF)
+        IF(.NOT.HIT) CALL EC_STORE(NA,NL,NLAM,JE,LF2,IFWD,ISPHER,N_PROT,
+     &LIST,ATY,IBWD,ZSURF,COSF,COSB)
+      ENDIF
       DEALLOCATE(LIST,ATY,SX,SY,SZ,SR,STH,SPH,SRHO,SOLD,SNEW,COSF,COSB)
       IF(ALLOCATED(FPC)) DEALLOCATE(FPC)
       IF(ALLOCATED(OFFC)) DEALLOCATE(OFFC)
@@ -1206,7 +1425,7 @@ C
 C=======================================================================
 C
       SUBROUTINE EDGEDP_FPJ_G(J,NA,NL,NLAM,LIST,ATY,SX,SY,SZ,SR,STH,SPH,
-     &SRHO,JE,ZSURF,FPJ,OFFJ,COSF,COSB,NPROT)
+     &SRHO,JE,ZSURF,FPJ,OFFJ,COSF,COSB,NPROT,IONLY)
 C  Triple table slab FP_G(lamO,lamI ; l ; i) for one middle atom J.
 C  Must be called from a thread prepared by OMP_SE_THREAD_INIT.
 C
@@ -1233,7 +1452,7 @@ C
       COMPLEX SRHO(NA,NA)
       COMPLEX FPJ(NLAM,NLAM,NA,NA)
       INTEGER*1 OFFJ(NA,NA)
-      INTEGER NPROT,EDGEDP_OFF
+      INTEGER NPROT,EDGEDP_OFF,IONLY
       REAL COSF(NPROT),COSB(NPROT)
       INTEGER IA,I,IB,L,JTYPJ,KTYPL,LAMI,LAMO
       COMPLEX IC,ZEROC,RHOIJ,RHOJK,FSC
@@ -1248,7 +1467,7 @@ C
       JTYPJ=ATY(J)
         DO IA=1,NL
           I=LIST(IA)
-          IF(I.NE.J) THEN
+          IF(I.NE.J.AND.(IONLY.EQ.0.OR.I.EQ.IONLY)) THEN
             DO IB=1,NL
               L=LIST(IB)
               IF(L.NE.J) THEN
