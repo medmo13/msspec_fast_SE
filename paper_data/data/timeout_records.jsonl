@@ -1,0 +1,114 @@
+{"name": "to_warm_van1", "t": 0.689, "wall": "0:00.82", "rss_GB": 0.157052, "natoms": 14, "ok": true, "timeout": false, "msgs": [], "MAT": "Al_fcc", "PLANES": 3, "ORDER": 2, "method": "van1", "RA": 1}
+{"name": "to_warm_par8", "t": 0.708, "wall": "0:00.86", "rss_GB": 0.162236, "natoms": 14, "ok": true, "timeout": false, "msgs": [], "MAT": "Al_fcc", "PLANES": 3, "ORDER": 2, "method": "par8", "RA": 1}
+{"name": "to_Al_fcc_p3_ra2_o6_van1_r0", "t": null, "wall": "2:00.00", "rss_GB": 0.15688, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Al_fcc_p3_ra3_o6_van1_r0", "t": null, "wall": "2:00.00", "rss_GB": 0.157396, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Al_fcc_p3_ra8_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.396188, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "3", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Al_fcc_p3_ra8_o6_van1_r0", "t": null, "wall": "2:00.00", "rss_GB": 0.157624, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Al_fcc_p4_ra1_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.416636, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Al_fcc_p4_ra1_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.170936, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Al_fcc_p4_ra2_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.416696, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Al_fcc_p4_ra2_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.170784, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 2}
+{"name": "to_Al_fcc_p4_ra2_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Al_fcc_p4_ra3_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.416664, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Al_fcc_p4_ra3_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.170288, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 3}
+{"name": "to_Al_fcc_p4_ra3_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Al_fcc_p4_ra8_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.354636, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 4, "method": "par8", "RA": 8}
+{"name": "to_Al_fcc_p4_ra8_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Al_fcc_p4_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.17074, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Al_fcc_p4_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Al_fcc_p5_ra1_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.43492, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Al_fcc_p5_ra1_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.183656, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 1}
+{"name": "to_Al_fcc_p5_ra1_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Al_fcc_p5_ra2_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.375436, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 2}
+{"name": "to_Al_fcc_p5_ra2_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Al_fcc_p5_ra2_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.183708, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 2}
+{"name": "to_Al_fcc_p5_ra2_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Al_fcc_p5_ra3_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.374876, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 3}
+{"name": "to_Al_fcc_p5_ra3_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Al_fcc_p5_ra3_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.183444, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 3}
+{"name": "to_Al_fcc_p5_ra3_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Al_fcc_p5_ra8_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.37232, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 8}
+{"name": "to_Al_fcc_p5_ra8_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Al_fcc_p5_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.18686, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Al_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Al_fcc_p5_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Al_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Cu_fcc_p3_ra2_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.158256, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Cu_fcc_p3_ra3_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.158052, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Cu_fcc_p3_ra8_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.396908, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "3", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Cu_fcc_p3_ra8_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.157348, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Cu_fcc_p4_ra1_o6_par8_r0", "t": null, "wall": "2:00.04", "rss_GB": 0.416656, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Cu_fcc_p4_ra1_o6_van1_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.170544, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Cu_fcc_p4_ra2_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.416044, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Cu_fcc_p4_ra2_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.1707, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 2}
+{"name": "to_Cu_fcc_p4_ra2_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Cu_fcc_p4_ra3_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.41662, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Cu_fcc_p4_ra3_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.170596, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 3}
+{"name": "to_Cu_fcc_p4_ra3_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Cu_fcc_p4_ra8_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.354488, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 4, "method": "par8", "RA": 8}
+{"name": "to_Cu_fcc_p4_ra8_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Cu_fcc_p4_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.17066, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Cu_fcc_p4_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Cu_fcc_p5_ra1_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.437228, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Cu_fcc_p5_ra1_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.184144, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 1}
+{"name": "to_Cu_fcc_p5_ra1_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Cu_fcc_p5_ra2_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.375108, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 2}
+{"name": "to_Cu_fcc_p5_ra2_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Cu_fcc_p5_ra2_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.183844, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 2}
+{"name": "to_Cu_fcc_p5_ra2_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Cu_fcc_p5_ra3_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.374292, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 3}
+{"name": "to_Cu_fcc_p5_ra3_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Cu_fcc_p5_ra3_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.1827, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 3}
+{"name": "to_Cu_fcc_p5_ra3_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Cu_fcc_p5_ra8_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.37448, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 8}
+{"name": "to_Cu_fcc_p5_ra8_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Cu_fcc_p5_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.183136, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Cu_fcc_p5_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Cu_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Fe_bcc_p3_ra8_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.156216, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Fe_bcc_p4_ra1_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.404404, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Fe_bcc_p4_ra1_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.162768, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Fe_bcc_p4_ra2_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.4048, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Fe_bcc_p4_ra2_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.162944, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Fe_bcc_p4_ra3_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.405272, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Fe_bcc_p4_ra3_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.16288, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Fe_bcc_p4_ra8_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.405316, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Fe_bcc_p4_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.162468, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Fe_bcc_p4_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Fe_bcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Fe_bcc_p5_ra1_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.4118, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Fe_bcc_p5_ra1_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.166056, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Fe_bcc_p5_ra2_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.411284, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Fe_bcc_p5_ra2_o6_van1_r0", "t": null, "wall": "2:00.03", "rss_GB": 0.166208, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Fe_bcc_p5_ra3_o6_par8_r0", "t": null, "wall": "2:00.07", "rss_GB": 0.412136, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Fe_bcc_p5_ra3_o6_van1_r0", "t": null, "wall": "2:00.03", "rss_GB": 0.166252, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Fe_bcc_p5_ra8_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.41226, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Fe_bcc_p5_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.16658, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Fe_bcc_p5_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Fe_bcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Ni_fcc_p3_ra2_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.157492, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Ni_fcc_p3_ra3_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.157796, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Ni_fcc_p3_ra8_o6_par8_r0", "t": null, "wall": "2:00.03", "rss_GB": 0.396396, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "3", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Ni_fcc_p3_ra8_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.157816, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "3", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Ni_fcc_p4_ra1_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.41566, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Ni_fcc_p4_ra1_o6_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.16972, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Ni_fcc_p4_ra2_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.415596, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Ni_fcc_p4_ra2_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.170708, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 2}
+{"name": "to_Ni_fcc_p4_ra2_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Ni_fcc_p4_ra3_o6_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.415964, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Ni_fcc_p4_ra3_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.170488, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 3}
+{"name": "to_Ni_fcc_p4_ra3_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Ni_fcc_p4_ra8_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.353524, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 4, "method": "par8", "RA": 8}
+{"name": "to_Ni_fcc_p4_ra8_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Ni_fcc_p4_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.170792, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Ni_fcc_p4_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "4", "ORDER": 6, "method": "van1", "RA": 8}
+{"name": "to_Ni_fcc_p5_ra1_o6_par8_r0", "t": null, "wall": "2:00.03", "rss_GB": 0.436904, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 1}
+{"name": "to_Ni_fcc_p5_ra1_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.18328, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 1}
+{"name": "to_Ni_fcc_p5_ra1_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 1}
+{"name": "to_Ni_fcc_p5_ra2_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.374228, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 2}
+{"name": "to_Ni_fcc_p5_ra2_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 2}
+{"name": "to_Ni_fcc_p5_ra2_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.183172, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 2}
+{"name": "to_Ni_fcc_p5_ra2_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 2}
+{"name": "to_Ni_fcc_p5_ra3_o4_par8_r0", "t": null, "wall": "2:00.03", "rss_GB": 0.374532, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 3}
+{"name": "to_Ni_fcc_p5_ra3_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 3}
+{"name": "to_Ni_fcc_p5_ra3_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.183632, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 3}
+{"name": "to_Ni_fcc_p5_ra3_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 3}
+{"name": "to_Ni_fcc_p5_ra8_o4_par8_r0", "t": null, "wall": "2:00.02", "rss_GB": 0.374692, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 4, "method": "par8", "RA": 8}
+{"name": "to_Ni_fcc_p5_ra8_o6_par8", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "par8", "RA": 8}
+{"name": "to_Ni_fcc_p5_ra8_o4_van1_r0", "t": null, "wall": "2:00.01", "rss_GB": 0.182836, "natoms": null, "ok": false, "timeout": true, "msgs": [], "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 4, "method": "van1", "RA": 8}
+{"name": "to_Ni_fcc_p5_ra8_o6_van1", "timeout": true, "implied_by": 4, "ok": false, "MAT": "Ni_fcc", "PLANES": "5", "ORDER": 6, "method": "van1", "RA": 8}

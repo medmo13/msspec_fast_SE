@@ -75,7 +75,7 @@ for ra, c in RC.items():
         a.plot(ns, y, '-', marker=mk, color=c, ms=3.5, lw=0.8); rows += [['dp', ra, mat, n, v] for n, v in zip(ns, y)]
 vm = [(int(r['natoms']), float(r[k+'_rssGB']), r['mat']) for r in R for k in ['van1', 'par8'] if r.get(k+'_rssGB')]
 a.plot([x for x, _, _ in vm], [y for _, y, _ in vm], 'x', color='gray', ms=3.5, mew=0.7); rows += [['path_by_path', '', m, n, v] for n, v, m in vm]
-a.axhline(1.5, color='k', ls='--', lw=0.7); a.text(86, 1.46, 'table budget 1.5 GB (above: streaming)', fontsize=6.5, va='top', ha='right')
+a.axhline(1.5, color='k', ls='--', lw=0.7); a.text(9, 1.54, 'table budget 1.5 GB', fontsize=6.5, va='bottom', ha='left')
 a.set_xlabel('atoms in cluster'); a.set_ylabel('peak resident memory [GB]'); a.set_ylim(0, 2.1); lab(a, 'a')
 hd = [plt.Line2D([], [], color=c, lw=2, label=f'edge DP, RA {ra}') for ra, c in RC.items()] + [plt.Line2D([], [], color='gray', marker='x', ls='none', label='path by path (all)')]
 a.legend(handles=hd, fontsize=6.5, loc='center right', bbox_to_anchor=(1, 0.5))
