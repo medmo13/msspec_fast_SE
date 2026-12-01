@@ -9,9 +9,9 @@ in the Rehr–Albers separable representation, at a cost of order N³ N_λ² per
 | folder | what it holds |
 |---|---|
 | `code/` | MsSpec (Python 3 + Fortran) with the edge recursion in `src/msspec/spec/fortran/phd_se_noso_nosp_nosym/edgedp.f` and the path regrouping in `pathfast.f` |
-| `benchmark/` | the speed campaign: `speed.py` (runner), `speed_an.py` (summary), `timeout_runs.py` (runs stopped after 120 s), `speed_lazy.py` (the pass at scattering order 2), `one.sh` (one timed process, `/usr/bin/time -v`), `run_se.py` (one calculation) |
-| `paper_data/data/` | results of all runs (`full_records.jsonl`, `full_summary*.csv`, `order2_records.jsonl`, `order2_summary.csv`, `all_records.jsonl`, `timeout_records.jsonl`, `ke.json`, `stream.json`) |
-| `paper_data/scripts/` | scripts that write every number (`make_numbers.py`), figure (`figs.py`) and table (`make_supp_table.py`) of the paper |
+| `benchmark/` | the speed campaign: `speed.py` (runner), `speed_an.py` (summary), `timeout_runs.py` (runs stopped after 120 s), `speed_lazy.py` (the pass at scattering order 2), `run_stereo.py` and `stereo_full.sh` (stereographic maps, one run per method, used for agreement only), `one.sh` (one timed process, `/usr/bin/time -v`), `run_se.py` (one calculation) |
+| `paper_data/data/` | results of all runs (`full_records.jsonl`, `full_summary*.csv`, `order2_records.jsonl`, `order2_summary.csv`, `all_records.jsonl`, `timeout_records.jsonl`, `ke.json`, `stream.json`), polar scans (`scans/*.npy`) and stereographic maps (`stereo/*.npz`) of the comparison figures |
+| `paper_data/scripts/` | scripts that write every number (`make_numbers.py`), figure (`figs.py`, `scans.py`, `stereo.py`) and table (`make_supp_table.py`) of the paper |
 | `paper_data/figures/` | the plotted values of every figure, as CSV |
 
 ## Use
@@ -31,6 +31,15 @@ calculation in the same Python process when the cluster, energy, t-matrices and 
 
 The edge recursion is used for the series-expansion PED module without spin–orbit, spin polarisation or symmetry,
 Rehr–Albers truncation order 1 to 8, scattering order ≥ 2, without the plane-wave and distance filters.
+
+## Comparison figures
+
+The polar-scan and stereographic comparisons of the three methods are rebuilt from the stored data with
+
+```bash
+python paper_data/scripts/scans.py
+python paper_data/scripts/stereo.py stfull Al_fcc:3:1:6,Ni_fcc:4:1:4,Fe_bcc:5:3:4,Al_fcc:5:8:3
+```
 
 ## Licence
 

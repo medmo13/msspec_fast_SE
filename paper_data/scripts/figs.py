@@ -9,7 +9,7 @@ plt.rcParams.update({'font.size': 9, 'axes.spines.top': False, 'axes.spines.righ
 num = lambda v: float(v) if v and not v.startswith('skip') and v != 'timeout' else None
 tout = lambda v: v == 'timeout'
 MS = {'dp1': ('#1f4e9c', 'edge DP, 1 thread'), 'dp8': ('#4fa3d9', 'edge DP, 8 threads'),
-      'van1': ('#c0392b', 'path by path, serial'), 'par8': ('#e69f00', 'path by path, 8 threads')}
+      'van1': ('#c0392b', 'vanilla path by path'), 'par8': ('#e69f00', 'parallel path by path')}
 MK = {'Al_fcc': 'o', 'Cu_fcc': 's', 'Ni_fcc': '^', 'Fe_bcc': 'D'}
 LIM = 120
 def lab(a, s): a.text(-0.12, 1.06, f'({s})', transform=a.transAxes, fontweight='bold', fontsize=10, va='bottom')
@@ -48,7 +48,7 @@ time_fig(['1', '2', '3', '8'], 'figS_time_all', 8.4)
 # speed-up vs baseline time
 fig, ax = plt.subplots(1, 2, figsize=(7.2, 3.0), sharey=True); rows = []
 OC = {'2': '#999999', '3': '#66a61e', '4': '#7570b3', '6': '#d95f02'}
-for a, (ref, dp, ttl), s in zip(ax, [('van1', 'dp1', 'serial: path by path / edge DP (1 thread)'), ('par8', 'dp8', 'parallel: path by path / edge DP (8 threads)')], 'ab'):
+for a, (ref, dp, ttl), s in zip(ax, [('van1', 'dp1', 'vanilla path by path / edge DP (1 thread)'), ('par8', 'dp8', 'parallel path by path / edge DP (8 threads)')], 'ab'):
     for r in R:
         if num(r[ref+'_t']):
             t, x = num(r[ref+'_t']), num(r[ref+'_t'])/num(r[dp+'_t'])
@@ -80,7 +80,7 @@ a.set_xlabel('atoms in cluster'); a.set_ylabel('peak resident memory [GB]'); a.s
 hd = [plt.Line2D([], [], color=c, lw=2, label=f'edge DP, RA {ra}') for ra, c in RC.items()] + [plt.Line2D([], [], color='gray', marker='x', ls='none', label='path by path (all)')]
 a.legend(handles=hd, fontsize=6.5, loc='center right', bbox_to_anchor=(1, 0.5))
 a = ax[1]; bins = np.linspace(-8, -4, 33)
-for labl, c, t in [('dp_van', '#c0392b', 'edge DP vs serial'), ('dp_par', '#e69f00', 'edge DP vs parallel'), ('van_par', '#555555', 'serial vs parallel'), ('dp1_dp8', '#1f4e9c', 'edge DP 1 vs 8 threads')]:
+for labl, c, t in [('dp_van', '#c0392b', 'edge DP vs vanilla'), ('dp_par', '#e69f00', 'edge DP vs parallel'), ('van_par', '#555555', 'vanilla vs parallel'), ('dp1_dp8', '#1f4e9c', 'edge DP 1 vs 8 threads')]:
     v = np.array([float(r[labl+'_max']) for r in R if r.get(labl+'_max')])
     a.hist(np.log10(np.maximum(v, 1e-12)), bins=bins, histtype='step', lw=1.2, color=c, label=f'{t} ({len(v)})')
     rows += [['agreement_'+labl, '', '', '', x] for x in v]
