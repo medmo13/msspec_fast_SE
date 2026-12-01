@@ -2,7 +2,7 @@
 Usage: speed_an.py <prefix>"""
 import sys, json, pathlib, csv, statistics as st
 import numpy as np, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
-W = pathlib.Path('/home/mohammed/Desktop/REAL-WORK/MsSpec_SE_fast/review/work'); pre = sys.argv[1]
+H = pathlib.Path(__file__).resolve().parents[1]; W = H/'work'; pre = sys.argv[1]
 R = [json.loads(l) for l in open(W/'testplan'/f'{pre}_records.jsonl')]
 print('record keys:', sorted(set().union(*[r.keys() for r in R])))
 runs = [r for r in R if not r.get('warmup') and not r.get('skipped')]

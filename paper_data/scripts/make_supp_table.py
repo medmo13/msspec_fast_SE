@@ -29,6 +29,6 @@ with open(H/'tab_mem.tex', 'w') as f:
     f.write('\\begin{tabular}{@{}rr' + 'r'*len(Ns) + '@{}}\n\\toprule\nRA & $N_\\lambda$ & ' + ' & '.join(f'$N={n}$' for n in Ns) + '\\\\\n\\midrule\n')
     for ra in [1, 2, 3, 8]:
         nl = (ra+1)*(ra+2)//2
-        f.write(f'{ra} & {nl} & ' + ' & '.join(f'{(8*nl*nl+1)*n**3/1e9:.3g}' for n in Ns) + '\\\\\n')
+        f.write(f'{ra} & {nl} & ' + ' & '.join((lambda v: f'{v:.5f}' if v < 0.01 else f'{v:.4f}' if v < 0.1 else f'{v:.3f}' if v < 1 else f'{v:.2f}')((8*nl*nl+1)*n**3/1e9) for n in Ns) + '\\\\\n')
     f.write('\\bottomrule\n\\end{tabular}\n')
 print('wrote tab_mem.tex')

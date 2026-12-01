@@ -9,7 +9,8 @@ in the Rehr–Albers separable representation, at a cost of order N³ N_λ² per
 | folder | what it holds |
 |---|---|
 | `code/` | MsSpec (Python 3 + Fortran) with the edge recursion in `src/msspec/spec/fortran/phd_se_noso_nosp_nosym/edgedp.f` and the path regrouping in `pathfast.f` |
-| `benchmark/` | the speed campaign: `speed.py` (runner), `speed_an.py` (summary), `timeout_runs.py` (runs stopped after 120 s), `speed_lazy.py` (the pass at scattering order 2), `run_stereo.py` and `stereo_full.sh` (stereographic maps, one run per method, used for agreement only), `one.sh` (one timed process, `/usr/bin/time -v`), `run_se.py` (one calculation) |
+| `baselines/` | the two path-by-path codes that the edge recursion is compared with: `vanilla/src` (MsSpec path enumeration, one thread, with the corrections to upstream listed below), `parallel/` (OpenMP overlay on `code/src`), and `make_trees.py`, which writes both source trees to `work/trees/` |
+| `benchmark/` | the speed campaign: `fair.py` and `merge_fair.py` (edge recursion and vanilla on one thread, in one series), `speed.py` (runner), `speed_an.py` (summary), `timeout_runs.py` (runs stopped after 120 s), `speed_lazy.py` (the pass at scattering order 2), `run_stereo.py` and `stereo_full.sh` (stereographic maps, one run per method, used for agreement only), `one.sh` (one timed process, `/usr/bin/time -v`), `run_se.py` (one calculation) |
 | `paper_data/data/` | results of all runs (`full_records.jsonl`, `full_summary*.csv`, `order2_records.jsonl`, `order2_summary.csv`, `all_records.jsonl`, `timeout_records.jsonl`, `ke.json`, `stream.json`), polar scans (`scans/*.npy`) and stereographic maps (`stereo/*.npz`) of the comparison figures |
 | `paper_data/scripts/` | scripts that write every number (`make_numbers.py`), figure (`figs.py`, `scans.py`, `stereo.py`) and table (`make_supp_table.py`) of the paper |
 | `paper_data/figures/` | the plotted values of every figure, as CSV |
@@ -31,6 +32,15 @@ calculation in the same Python process when the cluster, energy, t-matrices and 
 
 The edge recursion is used for the series-expansion PED module without spin–orbit, spin polarisation or symmetry,
 Rehr–Albers truncation order 1 to 8, scattering order ≥ 2, without the plane-wave and distance filters.
+
+## Baselines and how they were built
+
+`python baselines/make_trees.py` writes `work/trees/vanilla/src` and `work/trees/parallel/src`. All three codes are
+built the same way (`make pybinding NO_VENV=1 PYTHON=python`, gfortran): the path-search, matrix and summation routines
+with `-O3 -march=native -ffast-math` (and `-fopenmp` in the threaded codes), all other routines with `-O2 -ffast-math`,
+and the same phase-shift library. The vanilla tree is MsSpec (Python 3) with corrections to out-of-bounds array accesses in `polhan.f`, `facdif1.f`,
+`matdif.f` and `pathop.f`, to the forward-scattering filter in `matdif.f`, and to the output routines `calcio.py` and
+`plotfd.f`; `diff -r` between `baselines/vanilla/src` and the MsSpec release lists every change.
 
 ## Comparison figures
 

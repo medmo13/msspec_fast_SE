@@ -1,15 +1,15 @@
 """Replace the predicted (skipped) path-by-path runs of full_records.jsonl by real runs stopped after 120 s.
 Usage: timeout_runs.py [max_groups]   (max_groups for a small test; default all)
 For each (metal, planes, RA, method) series with skipped orders, run the lowest skipped order with a 120 s
-timeout (TO=120 in promise/one.sh). If it times out, the higher orders of the series are marked as timed out
+timeout (TO=120 in benchmark/one.sh). If it times out, the higher orders of the series are marked as timed out
 too: a run at order o+ computes every path of order o, so it cannot be faster. If it finishes, it is repeated
 (3 reps, or 1 rep if over 30 s, as in speed.py) and the next skipped order is tried.
 Output: testplan/timeout_records.jsonl (one line per run; timeouts have timeout=True)."""
 import sys, json, subprocess, re, pathlib, collections
-W = pathlib.Path('/home/mohammed/Desktop/REAL-WORK/MsSpec_SE_fast/review/work'); RUNS = W/'promise/runs'
+(pathlib.Path(__file__).resolve().parents[1]/'work/testplan').mkdir(parents=True, exist_ok=True); H = pathlib.Path(__file__).resolve().parents[1]; W = H/'work'; RUNS = W/'promise/runs'
 OUT = W/'testplan/timeout_records.jsonl'; LIMIT, LMAX = 120, 12
-ENV = {'van1': dict(OMP_NUM_THREADS=1, TREE='original/msspec_python3/src'),
-       'par8': dict(OMP_NUM_THREADS=8, TREE='pathfast_omp/src', MSSPEC_PATHFAST=0)}
+ENV = {'van1': dict(OMP_NUM_THREADS=1, TREE='work/trees/vanilla/src'),
+       'par8': dict(OMP_NUM_THREADS=8, TREE='work/trees/parallel/src', MSSPEC_PATHFAST=0)}
 REC = [json.loads(l) for l in open(W/'testplan/full_records.jsonl')]
 grp = collections.defaultdict(list)
 for r in REC:
@@ -19,7 +19,7 @@ print('groups', len(groups), 'tmp dir per run: promise/tmp/<name> (set by one.sh
 
 def run(name, k, m, p, ra, o):
     e = ' '.join(f'{a}={b}' for a, b in dict(ENV[k], RA=ra, TO=LIMIT).items())
-    subprocess.run(f'{e} LMAXT={LMAX} promise/one.sh {name} promise/run_se.py {m} {p} {o} promise/runs/{name}',
+    subprocess.run(f'{e} LMAXT={LMAX} {H}/benchmark/one.sh {name} {H}/benchmark/run_se.py {m} {p} {o} promise/runs/{name}',
                    shell=True, cwd=W, capture_output=True)
     log = (RUNS/f'{name}.log').read_text(errors='replace') if (RUNS/f'{name}.log').exists() else ''
     t = re.search(r' t=([0-9.]+)', log); rss = re.search(r'Maximum resident set size \(kbytes\): (\d+)', log)

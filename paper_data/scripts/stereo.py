@@ -6,7 +6,9 @@ Usage: stereo.py <prefix> <case,case,...>  with case = Mat_lat:planes:RA:order. 
 import csv, pathlib, shutil, sys
 import numpy as np, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 H = pathlib.Path(__file__).resolve().parents[1]; ROOT = H.parents[1]; S = H/'data/stereo'; S.mkdir(exist_ok=True)
-RUNS = ROOT/'review/work/promise/runs'
+REPO = H.parent if (H.parent/'code').is_dir() else None   # inside the release repository: work in <repo>/work, code in <repo>/code/src
+WORK = REPO/'work' if REPO else ROOT/'review/work'; CODE = REPO/'code/src' if REPO else ROOT/'edgedp_omp/src'
+RUNS = WORK/'promise/runs'
 pre = sys.argv[1]; CASES = [tuple(c.split(':')) for c in sys.argv[2].split(',')]
 METH = [('van1', 'vanilla\npath by path'), ('par8', 'parallel\npath by path'), ('dp1', 'edge DP')]
 NAT, RAW = {}, {}

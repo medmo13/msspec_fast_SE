@@ -1,0 +1,9 @@
+work/
+build/
+*.so
+*.o
+*.mod
+__pycache__/
+*.pyc
+*.egg-info/
+*.bak

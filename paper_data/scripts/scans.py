@@ -4,7 +4,9 @@ data/scans/ so that the figure can be rebuilt from the repository alone. Writes 
 import csv, pathlib, shutil
 import numpy as np, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 H = pathlib.Path(__file__).resolve().parents[1]; ROOT = H.parents[1]; S = H/'data/scans'; S.mkdir(exist_ok=True)
-RUNS = ROOT/'review/work/promise/runs'
+REPO = H.parent if (H.parent/'code').is_dir() else None   # inside the release repository: work in <repo>/work, code in <repo>/code/src
+WORK = REPO/'work' if REPO else ROOT/'review/work'; CODE = REPO/'code/src' if REPO else ROOT/'edgedp_omp/src'
+RUNS = WORK/'promise/runs'
 CASES = [('Al_fcc', 3, 14, 1, 6), ('Ni_fcc', 4, 50, 1, 4), ('Fe_bcc', 5, 39, 3, 4), ('Al_fcc', 5, 83, 8, 3)]
 METH = [('van1', 'vanilla path by path', 'k', '-', 2.2), ('par8', 'parallel path by path', '#e69f00', '--', 1.4),
         ('dp1', 'edge DP, 1 thread', '#0072b2', ':', 1.6)]

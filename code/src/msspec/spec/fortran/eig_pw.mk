@@ -1,4 +1,4 @@
-memalloc_src               := memalloc/dim_mod.f memalloc/modules.f memalloc/allocation.f 
+memalloc_src               := memalloc/djprof_mod.f memalloc/dim_mod.f memalloc/modules.f memalloc/allocation.f 
 cluster_gen_src            := $(wildcard cluster_gen/*.f)
 common_sub_src             := $(wildcard common_sub/*.f)
 renormalization_src        := $(wildcard renormalization/*.f)

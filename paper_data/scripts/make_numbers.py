@@ -1,13 +1,15 @@
 """Write numbers.tex: every number quoted in main.tex and supp.tex.
 Inputs: data/full_summary_wall.csv (scripts/wall_summary.py), data/full_records.jsonl, data/timeout_records.jsonl (copied from review/work/testplan by this script),
 data/ke.json (scripts/ke_check.py), the Fortran sources (line counts) and the machine (lscpu, versions)."""
-import csv, json, pathlib, shutil, statistics as st, subprocess, re
+import csv, json, pathlib, shutil, statistics as st, subprocess, re, sys
 H = pathlib.Path(__file__).resolve().parents[1]; ROOT = H.parents[1]; D = H/'data'
+REPO = H.parent if (H.parent/'code').is_dir() else None   # inside the release repository: work in <repo>/work, code in <repo>/code/src
+WORK = REPO/'work' if REPO else ROOT/'review/work'; CODE = REPO/'code/src' if REPO else ROOT/'edgedp_omp/src'
 for f in ['full_summary.csv', 'full_records.jsonl', 'timeout_records.jsonl']:
-    if (ROOT/'review/work/testplan'/f).exists(): shutil.copy(ROOT/'review/work/testplan'/f, D/f)
+    if (WORK/'testplan'/f).exists(): shutil.copy(WORK/'testplan'/f, D/f)
 for s, t in [('lz2_records.jsonl', 'order2_records.jsonl'), ('lz2_summary.csv', 'order2_summary.csv')]:   # order-2 rerun
-    if (ROOT/'review/work/testplan'/s).exists(): shutil.copy(ROOT/'review/work/testplan'/s, D/t)
-import subprocess as _sp; _sp.run([str(ROOT/'fresh/.venv/bin/python'), str(H/'scripts/wall_summary.py')], check=True)
+    if (WORK/'testplan'/s).exists(): shutil.copy(WORK/'testplan'/s, D/t)
+import subprocess as _sp; _sp.run([sys.executable, str(H/'scripts/wall_summary.py')], check=True)
 R = list(csv.DictReader(open(D/'full_summary_wall.csv')))  # times = median wall clock (process start to exit); print('columns:', list(R[0]))
 REC = [json.loads(l) for l in open(D/'all_records.jsonl')]   # full_records.jsonl with order 2 replaced (wall_summary.py)
 print('record keys:', sorted(set().union(*[r.keys() for r in REC])))
@@ -91,7 +93,7 @@ for lab, n in [('dp_van', 'DV'), ('dp_par', 'DP'), ('van_par', 'VP'), ('dp1_dp8'
     put(f'acc{n}Max', sci(max(x))); put(f'acc{n}N', len(x)); put(f'acc{n}Over', sum(v > 1e-5 for v in x)); put(f'acc{n}Rms', sci(max(y)))
     print(lab, 'n', len(x), 'max', max(x), 'over 1e-5', sum(v > 1e-5 for v in x), 'max rms', max(y))
 # code size and memory budget
-src = ROOT/'edgedp_omp/src/msspec/spec/fortran/phd_se_noso_nosp_nosym'
+src = CODE/'msspec/spec/fortran/phd_se_noso_nosp_nosym'
 for f, n in [('edgedp.f', 'linesEdge'), ('pathfast.f', 'linesPathfast')]:
     put(n, sum(1 for _ in open(src/f)))
 mg = re.search(r'default ([0-9.]+)\)', (src/'edgedp.f').read_text()); put('maxGB', mg.group(1))
@@ -99,7 +101,7 @@ mg = re.search(r'default ([0-9.]+)\)', (src/'edgedp.f').read_text()); put('maxGB
 cpu = re.search(r'Model name:\s+(.*)', subprocess.run(['lscpu'], capture_output=True, text=True).stdout).group(1).replace('(R)', '').replace('(TM)', '')
 put('cpu', cpu.strip()); put('ramGB', round(int(re.search(r'MemTotal:\s+(\d+)', open('/proc/meminfo').read()).group(1))/1048576))
 put('gfortran', re.search(r'(\d+\.\d+\.\d+)', subprocess.run(['gfortran', '--version'], capture_output=True, text=True).stdout).group(1))
-py = str(ROOT/'fresh/.venv/bin/python')
+py = sys.executable
 put('pyver', subprocess.run([py, '-c', 'import sys;print(sys.version.split()[0])'], capture_output=True, text=True).stdout.strip())
 put('npver', subprocess.run([py, '-c', 'import numpy;print(numpy.__version__)'], capture_output=True, text=True).stdout.strip())
 for a, b, n in [('van1', 'dp1', 'Van'), ('par8', 'dp8', 'Par')]:
@@ -127,6 +129,18 @@ na = [int(r['case'].split('_')[2]) for r in TH]; put('thAtomsMin', min(na)); put
 ST = list(csv.DictReader(open(H/'figures/fig_stereo.csv')))
 ts = [float(r['theta_deg']) for r in ST]; put('stNTheta', len(set(ts))); put('stThetaMax', f'{max(ts):.0f}')
 c0 = ST[0]['case']; put('stNPhiMax', max(sum(1 for r in ST if r['case'] == c0 and float(r['theta_deg']) == t) for t in set(ts)))
+# speed-up medians by scattering order and, at order 3, by cluster size
+for a, b, n in [('van1', 'dp1', 'Van'), ('par8', 'dp8', 'Par')]:
+    for o, w in [('3', 'Three'), ('4', 'Four')]:
+        so = [x for x, r in sp(a, b) if r['order'] == o]; put(f'sp{n}MedO{w}', g(st.median(so))); put(f'sp{n}MedO{w}N', len(so))
+    for na, w in [('10', 'Small'), ('83', 'Large')]:
+        so = [x for x, r in sp(a, b) if r['order'] == '3' and r['natoms'] == na]; put(f'sp{n}OThree{w}', g(st.median(so)))
+    print(n, 'min speed-up by order', {o: min(x for x, r in sp(a, b) if r['order'] == o) for o in '2346'})
+# Fig. 1(c): applications of F on the 14-atom cluster (scripts/fig_scheme.py)
+for r in csv.DictReader(open(H/'figures/fig_scheme.csv')):
+    if r['kind'] == 'count' and r['index_or_order'] in '36':
+        w = 'Three' if r['index_or_order'] == '3' else 'Six'
+        put(f'schPath{w}', f"{int(r['path_by_path']):,}".replace(',', '\\,')); put(f'schEdge{w}', f"{int(r['edge_recursion']):,}".replace(',', '\\,'))
 with open(H/'numbers.tex', 'w') as f:
     f.write('% Generated by scripts/make_numbers.py from data/full_summary_wall.csv, data/full_records.jsonl, data/stream.json, data/ke.json. Do not edit by hand.\n')
     f.write('\\newcommand{\\TODOnum}[1]{\\textbf{\\textcolor{red}{[#1]}}}\n')

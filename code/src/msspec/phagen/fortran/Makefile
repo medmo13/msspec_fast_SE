@@ -5,3 +5,6 @@ MAIN_F = main.f
 SO     = libphagen.so
 
 include ../../../options.mk
+
+# PHAGEN is serial: -fopenmp would move its large local arrays to the stack
+FFLAGS := $(filter-out -fopenmp,$(FFLAGS))

@@ -4,9 +4,9 @@ Usage: speed.py <clusters e.g. Al_fcc:3,Ni_fcc:4> <RAs e.g. 1,8> <orders e.g. 3,
 One run at a time. One untimed warm-up per method. Reps rotate the method order.
 Vanilla methods are skipped for (cluster, RA, order) when the prediction from their previous order
   t = setup + (t_prev - setup) * (N-1)^(o - o_prev),  setup = DP 1-thread time of the same case,
-exceeds LIMIT s (decided in rep 0, kept for later reps). End-to-end time and RSS come from promise/one.sh."""
+exceeds LIMIT s (decided in rep 0, kept for later reps). End-to-end time and RSS come from benchmark/one.sh."""
 import sys, subprocess, re, json, pathlib, itertools
-W = pathlib.Path('/home/mohammed/Desktop/REAL-WORK/MsSpec_SE_fast/review/work'); RUNS = W/'promise/runs'
+(pathlib.Path(__file__).resolve().parents[1]/'work/testplan').mkdir(parents=True, exist_ok=True); H = pathlib.Path(__file__).resolve().parents[1]; W = H/'work'; RUNS = W/'promise/runs'
 LIMIT, LMAX = 120.0, 12
 cl = [tuple(s.split(':')) for s in sys.argv[1].split(',')]
 RAS = [int(x) for x in sys.argv[2].split(',')]; ORDERS = sorted(int(x) for x in sys.argv[3].split(','))
@@ -15,13 +15,13 @@ OUT = W/'testplan'/f'{pre}_records.jsonl'
 METH = {  # name: (env, vanilla?)
     'dp1':  (dict(OMP_NUM_THREADS=1, MSSPEC_EDGEDP=1), False),
     'dp8':  (dict(OMP_NUM_THREADS=8, MSSPEC_EDGEDP=1), False),
-    'van1': (dict(OMP_NUM_THREADS=1, TREE='original/msspec_python3/src', TO=120), True),
-    'par8': (dict(OMP_NUM_THREADS=8, TREE='pathfast_omp/src', MSSPEC_PATHFAST=0, TO=120), True)}
+    'van1': (dict(OMP_NUM_THREADS=1, TREE='work/trees/vanilla/src', TO=120), True),
+    'par8': (dict(OMP_NUM_THREADS=8, TREE='work/trees/parallel/src', MSSPEC_PATHFAST=0, TO=120), True)}
 print('tmp dir per run: promise/tmp/<name> (set by one.sh)', flush=True)
 
 def run(name, env, m, p, o, extra):
     e = ' '.join(f'{k}={v}' for k, v in env.items())
-    subprocess.run(f'{e} LMAXT={LMAX} promise/one.sh {name} promise/run_se.py {m} {p} {o} promise/runs/{name}',
+    subprocess.run(f'{e} LMAXT={LMAX} {H}/benchmark/one.sh {name} {H}/benchmark/run_se.py {m} {p} {o} promise/runs/{name}',
                    shell=True, cwd=W, capture_output=True)
     log = (RUNS/f'{name}.log').read_text(errors='replace') if (RUNS/f'{name}.log').exists() else ''
     t = re.search(r' t=([0-9.]+)', log); rss = re.search(r'Maximum resident set size \(kbytes\): (\d+)', log)

@@ -1,38 +1,28 @@
-# Building the SE module (edgedp_omp)
+# Building the series-expansion module
 
-From a clean state (remove `src/msspec/spec/fortran/build` first):
+Needs gfortran (tested with 15.2.0), make, Python 3 with numpy, setuptools and the other requirements of MsSpec
+(`src/pip.freeze`). From the folder `code`, with the Python of that environment on `PATH`:
 
-    export PATH=/home/mohammed/Desktop/REAL-WORK/MsSpec_SE_fast/fresh/.venv/bin:$PATH
-    cd edgedp_omp/src/msspec/spec/fortran
-    make -f phd_se_noso_nosp_nosym.mk obj NATIVE=1 PYTHON=python
-    cd ../../../.. && python build_se_only.py     # i.e. cd edgedp_omp
+    make pybinding NO_VENV=1 PYTHON=python
 
-Result: `src/msspec/spec/fortran/_phd_se_noso_nosp_nosym.so`.
+This builds the phase-shift library (`libphagen.so`) and the Fortran modules, among them
+`src/msspec/spec/fortran/_phd_se_noso_nosp_nosym.so`. The path-search, matrix and summation routines of this
+module (list `OMP_SRCS` in `phd_se_noso_nosp_nosym.mk`) are compiled with `-O3 -march=native -ffast-math -fopenmp`,
+all other routines with `-O2 -ffast-math`; the phase-shift library is serial and compiled with `-O2`.
+
+Run with `PYTHONPATH=<repository>/code/src`. Set `MSSPEC_EDGEDP=1` to use the edge recursion (see the top-level README).
 
 Notes:
-- `edgedp.f` is in OMP_SRCS (both in the .mk and in build_se_only.py) and is
-  compiled with `-fopenmp -ffixed-line-length-132` (it has lines > 72 columns).
-- `pathfast.f` is listed before `edgedp.f` in the .mk source order because
-  edgedp.f USEs module PATHFAST_MOD.
-- `build_se_only.py` only recompiles objects whose source is newer than the
-  object; it never builds missing objects, so run `make ... obj` first.
-- Objects use `-O3 -march=native -ffast-math` (options.mk); the final f2py
-  link uses `--opt=-O2 -fopenmp`.
-- `build_se_only.py` recompiles stale OMP objects with the SAME flags as the
-  .mk: it reads `GFORTRAN_FFLAGS` from `src/options.mk`
-  (`-O3 -march=native -ffast-math -fopenmp`, plus `-ffixed-line-length-132` for
-  edgedp.f); non-OMP objects get `-O2 -ffast-math`. (It used `-O2` before,
-  which changed output at 5e-7 relative to `make obj`.) It prints the flags.
-- The Makefile has no module dependencies. After editing a module (for example
-  `memalloc/modules.f`, `omp_se_mod.f`, `pathfast.f`, `stage_mod.f`), delete the
-  `.o` of EVERY file that USEs it (`grep -il "USE <MODULE>"`), then run
-  `make ... obj` again; otherwise objects compiled against the old `.mod`
-  silently mismatch.
+- The Makefile has no module dependencies. After editing a Fortran module (`memalloc/modules.f`, `omp_se_mod.f`,
+  `pathfast.f`, `stage_mod.f`), delete the build folder `src/msspec/spec/fortran/build` and build again.
+- `edgedp.f` has lines longer than 72 columns and is compiled with `-ffixed-line-length-132`; `pathfast.f` is listed
+  before `edgedp.f` because `edgedp.f` uses its module.
+- `MSSPEC_EDGEDP_MAXGB` (default 1.5) is the memory budget of the triple table; above it the table is streamed.
+  `MSSPEC_EDGEDP_STREAM=1` forces streaming. Results are identical in every mode.
 
-## Edge-DP memory budget (2026-11-21)
-- `MSSPEC_EDGEDP_MAXGB` (GB, default 1.5): the triple table is stored whole if it fits;
-  otherwise the DP streams and keeps as many per-atom slabs as fit (built once, reused
-  every order). Results are identical in every mode. The DP turns itself OFF if the
-  state arrays alone exceed twice the budget.
-- `MSSPEC_EDGEDP_STREAM=1` forces streaming (for tests).
-- Example: 183 atoms, RA 3 needs a 4.9 GB table; `MSSPEC_EDGEDP_MAXGB=8` keeps it whole.
+## Baselines for the benchmark
+
+`python baselines/make_trees.py` writes two further source trees, `work/trees/vanilla/src` (MsSpec path enumeration
+on one thread) and `work/trees/parallel/src` (path enumeration with OpenMP over eight threads). Build each of them
+like `code/` (`cd work/trees/vanilla && ` copy `code/Makefile` and `code/src/options.mk` is not needed: run
+`make pybinding NO_VENV=1 PYTHON=python` in `src/` after copying `code/Makefile` next to it, see the top-level README).
