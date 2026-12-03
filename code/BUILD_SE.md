@@ -5,7 +5,7 @@ Needs gfortran (tested with 15.2.0), make, Python 3 with numpy, setuptools and t
 
     make pybinding NO_VENV=1 PYTHON=python
 
-This builds the phase-shift library (`libphagen.so`) and the Fortran modules, among them
+Do not use `make -j`: the modules share one build folder and the parallel build fails. This builds the phase-shift library (`libphagen.so`) and the Fortran modules, among them
 `src/msspec/spec/fortran/_phd_se_noso_nosp_nosym.so`. The path-search, matrix and summation routines of this
 module (list `OMP_SRCS` in `phd_se_noso_nosp_nosym.mk`) are compiled with `-O3 -march=native -ffast-math -fopenmp`,
 all other routines with `-O2 -ffast-math`; the phase-shift library is serial and compiled with `-O2`.
@@ -23,6 +23,6 @@ Notes:
 ## Baselines for the benchmark
 
 `python baselines/make_trees.py` writes two further source trees, `work/trees/vanilla/src` (MsSpec path enumeration
-on one thread) and `work/trees/parallel/src` (path enumeration with OpenMP over eight threads). Build each of them
-like `code/` (`cd work/trees/vanilla && ` copy `code/Makefile` and `code/src/options.mk` is not needed: run
-`make pybinding NO_VENV=1 PYTHON=python` in `src/` after copying `code/Makefile` next to it, see the top-level README).
+on one thread) and `work/trees/parallel/src` (path enumeration with OpenMP over eight threads). Build each tree in its
+`src` folder with the same command as above (`cd work/trees/vanilla/src && make pybinding NO_VENV=1 PYTHON=python`).
+`benchmark/one.sh` selects a tree with the variable `TREE` (for example `TREE=work/trees/vanilla/src`).
