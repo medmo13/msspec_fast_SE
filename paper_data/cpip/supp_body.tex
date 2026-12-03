@@ -1,0 +1,90 @@
+% Body shared by supp.tex (journal) and the arXiv appendices of main.tex.
+\section{Methods and run protocol}\label{sec:runs}
+\begin{table}[h]
+\centering\small
+\caption{\label{tab:methods}The four methods.}
+\begin{tabular}{@{}ll@{}}
+\toprule
+method & settings\\
+\midrule
+edge DP, 1 thread & \code{MSSPEC\_EDGEDP=1}, \code{OMP\_NUM\_THREADS=1}\\
+edge DP, 8 threads & \code{MSSPEC\_EDGEDP=1}, \code{OMP\_NUM\_THREADS=8}\\
+vanilla path by path & MsSpec path enumeration, \code{OMP\_NUM\_THREADS=1}\\
+parallel path by path & \code{MSSPEC\_PATHFAST=0}, \code{OMP\_NUM\_THREADS=8}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All runs use $\lmax=12$ imposed on every atom (\code{lmax\_mode='imposed'}, \code{lmaxt=12}), a polar scan of \nTheta\ angles and the default kinetic energy of 2p emission (\inmain{main text, }Sec.~\Mref{sec:validation}). Each run is one process started through a wrapper that limits the memory to 18~GB, measures the wall-clock time and records the peak resident memory with \code{/usr/bin/time -v}.
+
+The scattering orders of one case (metal, size, Rehr--Albers truncation order) are run in increasing order. Path-by-path runs are stopped after \limitS~s and recorded as timed out. A run of order $o$ contains all paths of every lower order, so when the run of order $o$ times out, the higher orders of the same case are recorded as timed out without being run. Every path-by-path run that finished took less than \limitS~s. Each pass of runs starts with one untimed warm-up run per method. Timed-out runs are drawn in the figures as open markers above the time limit and listed in Table~\ref{tab:all} as t.o.; they are not used in a speed-up.
+
+The one-thread methods were timed in one series for all four scattering orders, and the eight-thread methods in two series (scattering order 2, and orders 3 to 6), all with the same protocol (warm-up, \nReps\ repetitions, rotated order of the methods).
+
+\section{Time for all Rehr--Albers truncation orders}\label{sec:alltime}
+Figure~\ref{fig:alltime} gives the end-to-end time for all four truncation orders of the test set.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=0.8\textwidth]{figS_time_all.pdf}
+\caption{\label{fig:alltime}End-to-end time against the number of atoms for Rehr--Albers truncation orders 1, 2, 3 and 8 (rows) and scattering orders 2, 3, 4 and 6 (columns). Filled markers: medians of finished runs; open markers above the dashed line: path-by-path runs stopped at \limitS~s.}
+\end{figure}
+
+\section{Memory model of the triple table}\label{sec:mem}
+The full triple table holds $N^3$ matrices of $\NL\times\NL$ single-precision complex numbers (8 bytes each) and one byte per triple for the filter offset, so it needs $(8\NL^2+1)N^3$ bytes, with $\NL=(\nu+1)(\nu+2)/2$. Table~\ref{tab:mem} gives this size for the clusters of this paper. Above the budget of \maxGB~GB the code streams the table (\inmain{main text, }Sec.~\Mref{sec:program}); in this test set this concerns the clusters of \nStreamAtoms\ atoms at truncation order 8 and scattering orders \nStreamOrders. At scattering order 2 no table is built: only the $(N-1)^2$ triples that start at the emitter are computed (\inmain{main text, }Sec.~\Mref{sec:theory}). The edge states themselves are small: $N(N-1)$ vectors of length $\NL$ per final-state channel.
+
+\begin{table}[h]
+\centering\small
+\caption{\label{tab:mem}Size of the full triple table in GB, $(8\NL^2+1)N^3$ bytes, for the Rehr--Albers truncation orders and cluster sizes of this paper.}
+\input{tab_mem.tex}
+\end{table}
+
+
+\section{Precision of the table}\label{sec:prec}
+The triple table and the edge states are stored in single precision. To test whether this limits the agreement with the path enumeration we ran the aluminium clusters of 3 and 4 planes at scattering orders 3 to 5 with a reference in which the enumeration, the table and the states are all in double precision, and compared with it (i) the single-precision enumeration, (ii) the single-precision recursion and (iii) a recursion with double-precision states and table. Table~\ref{tab:prec} gives the largest difference over the polar scan divided by the peak. The three differences are equal in all five cases, between $5\times10^{-6}$ and $7\times10^{-6}$ of the peak, which is the rounding of the intensity in the output (six significant digits). The recursion therefore reaches the agreement that the output format allows, and double precision would not improve it.
+
+\begin{table}[h]
+\centering\small
+\caption{\label{tab:prec}Largest difference to a double-precision enumeration over the polar scan, divided by the peak of the reference, for aluminium clusters of 3 (p3) and 4 (p4) planes and scattering order 3 to 5 (o3 to o5).}
+\input{tab_prec.tex}
+\end{table}
+
+\section{Convergence runs}\label{sec:physproto}
+The copper clusters are hemispherical, with the (001) surface, 4 planes (\physAtomsA\ atoms) and 5 planes (\physAtomsB\ atoms), the emitter in the third plane, $\lmax=12$ on every atom, Cu 2p emission at \physKeA\ and \physKeB\,eV and a polar scan of 141 angles at $\phi=0$. The series was run with the edge recursion at the scattering orders 1 to 6, 8 and 10 and the Rehr--Albers orders $\nu=1,2,3,4,6,8$; for each pair a new calculation was started. The full inversion uses the same phase shifts, with the matrix of size $169N$ inverted directly, in the unmodified path-enumeration tree of MsSpec (the inversion needs an unlimited stack and \code{OMP\_STACKSIZE=512M}). The spectral radius of $\Gz\tm$ was computed with the power method of the \code{EIG} module of MsSpec, for the same clusters and $\lmax$. The difference to the inversion is $\|\hat I_\mathrm{series}-\hat I_\mathrm{inv}\|_2/\|\hat I_\mathrm{inv}\|_2$, where $\hat I$ is a scan divided by its maximum. Scripts, in the folder \code{benchmark/physics}: \code{run\_conv.py}, \code{run\_inv.py}, \code{run\_eig.py}, \code{campaign.sh}, and \code{scripts/make\_phys.py} for the figure.
+
+\section{Comparison with EDAC}\label{sec:edacproto}
+EDAC was compiled from its published source with \code{g++ -O3 -march=native -ffast-math}. The input is generated from the same MsSpec cluster by \code{mk\_edac.py}: the atoms, the emitter, $\lmax=12$, the scattering order and the polar directions $0$ to $70^\circ$ at $\phi=0^\circ$ and $180^\circ$ are those of the MsSpec run; the scattering potential and the radial matrix elements are those of EDAC. MsSpec runs on one thread with the same flags as in Sec.~\ref{sec:runs}. We time EDAC and the recursion ($\nu=1$ and 3) on clusters of 3 to 6 planes (14, 50, 83 and 183 atoms) at scattering orders 2, 4, 6 and 10; one untimed warm-up per method, three repetitions with rotated order, one process at a time, the time being the wall clock of the whole process (\code{/usr/bin/time -v}). The scripts are in the folder \code{benchmark/physics} (\code{edac\_timing.py}).
+
+\ifarxiv\clearpage\fi
+\section{All cases}\label{sec:table}
+{\footnotesize\setlength{\tabcolsep}{3.5pt}
+\input{tab_all.tex}}
+
+\clearpage
+\section{Reproduction}\label{sec:repro}
+\begin{table}[h]
+\centering\small
+\caption{\label{tab:repro}Scripts, inputs and outputs. The campaign scripts are in \code{benchmark/} and the paper scripts and data in \code{paper\_data/} of the repository \url{https://github.com/medmo13/msspec_fast_SE}.}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
+\toprule
+script & input & output\\
+\midrule
+\code{scripts/fig\_scheme.py} & MsSpec cluster builder & Fig.~\Mref{fig:scheme} (PDF, PNG, CSV)\\
+\code{benchmark/speed.py} & cluster, truncation-order and scattering-order lists & \code{full\_records.jsonl} (one line per run; eight-thread methods)\\
+\code{benchmark/fair.py}, \code{benchmark/merge\_fair.py} & \code{full\_records.jsonl} & \code{fair\_records.jsonl} (edge DP and vanilla, one thread, all scattering orders), merged into the record files\\
+\code{benchmark/timeout\_runs.py} & \code{full\_records.jsonl} & \code{timeout\_records.jsonl} (runs with the \limitS~s limit)\\
+\code{benchmark/speed\_lazy.py} & cluster and truncation-order lists, scattering order 2 & \code{order2\_records.jsonl} (pass at scattering order 2)\\
+\code{benchmark/speed\_an.py} & \code{full\_records.jsonl} or \code{order2\_records.jsonl}, scan files & \code{full\_summary.csv}, \code{order2\_summary.csv} (one row per case)\\
+\code{scripts/wall\_summary.py} & \code{full\_summary.csv}, \code{order2\_summary.csv}, \code{full\_records.jsonl}, \code{order2\_records.jsonl}, \code{timeout\_records.jsonl} & \code{data/full\_summary\_wall.csv} (wall-clock medians), \code{data/all\_records.jsonl}, \code{data/stream.json}\\
+\code{scripts/ke\_check.py} & MsSpec defaults & \code{data/ke.json}\\
+\code{scripts/make\_numbers.py} & \code{data/full\_summary\_wall.csv}, \code{data/all\_records.jsonl}, \code{data/stream.json}, \code{data/ke.json}, \code{figures/*.csv} & \code{numbers.tex}\\
+\code{scripts/figs.py} & \code{data/full\_summary\_wall.csv} & Figs.~\Mref{fig:speedup} and \Mref{fig:memacc}, Fig.~\ref{fig:alltime} (PDF, PNG, CSV)\\
+\code{scripts/make\_supp\_table.py} & \code{data/full\_summary\_wall.csv} & Tables~\ref{tab:mem} and \ref{tab:all}\\
+\code{scripts/scans.py} & \code{data/scans/*.npy} (polar scans of the first repetition) & Fig.~\Mref{fig:theta} (PDF, PNG, CSV)\\
+\code{benchmark/run\_stereo.py}, \code{benchmark/stereo\_full.sh} & cluster, truncation and scattering order & \code{stereo.npz} per run (one run per method, not timed)\\
+\code{scripts/stereo.py} & \code{data/stereo/*.npz} & Fig.~\Mref{fig:stereo} (PDF, PNG, CSV)\\
+\code{physics/campaign.sh}, \code{physics/run\_eig.py}, \code{physics/edac\_timing.py} & cluster lists, EDAC executable & \code{data/phys/*.npz}, \code{data/phys/edac\_timing.jsonl}\\
+\code{scripts/make\_phys.py} & \code{data/phys/*} & Figs.~\Mref{fig:conv} and \Mref{fig:edac}, \code{numbers\_phys.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+The full campaign ran \code{speed.py} on the clusters of the four metals at 3, 4 and 5 planes, truncation orders 1, 2, 3, 8, scattering orders 2, 3, 4, 6 and \nReps\ repetitions.

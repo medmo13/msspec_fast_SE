@@ -1,0 +1,224 @@
+% Edge recursion for the multiple-scattering series expansion of photoelectron diffraction in MsSpec.
+% Computer Physics Communications, Computer Programs in Physics (CPiP) format (template cpc-cpip-template.tex).
+% One source for two builds: the journal manuscript (main.tex + supp.tex) and the arXiv single document
+% (\arxivbuild defined; the supplement becomes the appendices).
+% Every number comes from numbers.tex and numbers_phys.tex (scripts/make_numbers.py, scripts/make_phys.py).
+\documentclass[preprint,12pt]{elsarticle}
+\newif\ifarxiv
+\ifdefined\arxivbuild\arxivtrue\fi
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{amssymb,amsmath,bm,graphicx,booktabs,xcolor,longtable,array,placeins}
+\ifarxiv\else\usepackage{xr-hyper}\externaldocument[S-]{supp}\fi
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[font=small,labelfont=bf]{caption}
+\biboptions{numbers,sort&compress}
+\journal{Computer Physics Communications}
+\graphicspath{{figures/}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\mat}[1]{\mathbf{#1}}
+\newcommand{\Fm}{\mat{F}}       % triple matrix F(i,j,l)
+\newcommand{\Sv}{\vect{S}}      % edge state
+\newcommand{\Rv}{\vect{R}}      % first-step vector
+\newcommand{\Phiv}{\bm{\Phi}}   % last-step row
+\newcommand{\tm}{\mat{t}}       % atomic T-matrix
+\newcommand{\Gz}{\mat{G}_0}     % free propagator
+\newcommand{\taum}{\bm{\tau}}   % scattering path operator
+\newcommand{\kh}{\hat{\vect{k}}}
+\newcommand{\NL}{N_\lambda}
+\newcommand{\nmax}{N_{\mathrm{scat}}}
+\newcommand{\lmax}{\ell_{\max}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\SM}[1]{\ifarxiv\ref{#1}\else Supplementary Sec.~\ref{S-#1}\fi}
+\newcommand{\Mref}[1]{\ref{#1}}
+\newcommand{\inmain}[1]{}
+\input{numbers.tex}
+\input{numbers_phys.tex}
+% list environment for the references of the Program Summary (CPC template)
+\newcounter{bla}
+\newenvironment{refnummer}{\list{[\arabic{bla}]}{\usecounter{bla}\setlength{\itemindent}{0pt}\setlength{\topsep}{0pt}\setlength{\itemsep}{0pt}\setlength{\labelsep}{2pt}\setlength{\listparindent}{0pt}\settowidth{\labelwidth}{[9]}\setlength{\leftmargin}{\labelwidth}\addtolength{\leftmargin}{\labelsep}\setlength{\rightmargin}{0pt}}}{\endlist}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\topfraction}{0.95}\renewcommand{\bottomfraction}{0.9}\renewcommand{\textfraction}{0.05}\renewcommand{\floatpagefraction}{0.85}\setcounter{topnumber}{3}
+\begin{document}
+\begin{frontmatter}
+\title{Edge recursion for the multiple-scattering series expansion of photoelectron diffraction in MsSpec}
+\author[ipr]{Mohammed Benaissa\corref{cor}}
+\cortext[cor]{Corresponding author.}
+\address[ipr]{Univ Rennes, CNRS, IPR (Institut de Physique de Rennes), UMR 6251, F-35000 Rennes, France}
+
+\begin{abstract}
+In photoelectron diffraction the multiple-scattering series expansion expresses the intensity as a sum over scattering paths and shows which paths build a diffraction feature. In the MsSpec package the paths are enumerated one by one, so that the cost of a scattering order grows as $(N-1)^n$ with the number $N$ of atoms and the order $n$, and orders beyond the third are out of reach for clusters of realistic size. In the Rehr--Albers separable representation the scattering matrix of one step depends on three consecutive atoms only. The partial waves of each order can therefore be obtained from those of the previous order by a recursion over the directed bonds of the cluster, at a cost of order $N^3$ per order. We describe the implementation of this recursion in the series-expansion module of MsSpec, as an option that reproduces the MsSpec path rule and its forward-scattering filter exactly. Intensities agree with path-by-path summation to the rounding of the output. The recursion makes the series available at scattering orders up to 10, so that its convergence can be compared with the full matrix inversion of MsSpec. For copper clusters of \physAtomsA\ and \physAtomsB\ atoms the scans of the series differ from the inversion by \physErrBestPct\,\% of their norm at best, reached at scattering order \physOrderBest, and not steadily lower with the order; the spectral radius of the kernel is above one at some energies for the smaller and at all tested energies for the larger cluster, which is why. Against path enumeration, the recursion takes the same time at scattering order 2 and is faster at higher orders, by a median factor of \spVanMedOFour\ at order 4 and \spVanMedOSix\ at order 6 on the clusters where the enumeration finishes. The stand-alone code EDAC, which iterates over atoms, is faster on small clusters; at $\nu=1$ the recursion is faster than EDAC at high orders on the larger clusters (Sec.~\ref{sec:edac}).
+
+\vspace{1ex}\noindent\textbf{PROGRAM SUMMARY/NEW VERSION PROGRAM SUMMARY}
+
+\begin{small}
+\noindent
+{\em Program title:} MsSpec, series expansion with edge recursion\\
+{\em CPC Library link to program files:} (to be added by Technical Editor)\\
+{\em Developer's repository link:} \url{https://github.com/medmo13/msspec_fast_SE}\\
+{\em Licensing provisions:} GPLv3\\
+{\em Programming language:} Fortran 77/90 with OpenMP, Python 3\\
+{\em Supplementary material:} protocol and timing of every test case, memory model of the triple table\\
+{\em Journal reference of previous version:} Comput. Phys. Commun. 182 (2011) 2567 [1]\\
+{\em Does the new version supersede the previous version?:} No. The edge recursion is an option of the series-expansion module and is switched on by the user.\\
+{\em Reasons for the new version:} The multiple-scattering series expansion of MsSpec enumerates the scattering paths, so that its cost grows as $(N-1)^n$ with the number of atoms $N$ and the scattering order $n$. The new option makes high scattering orders and clusters of several tens to hundreds of atoms practical, and gives access to the convergence of the series towards the exact result.\\
+{\em Summary of revisions:} A new routine groups the paths by their last bond and replaces the path sum by a recursion over the directed bonds of the cluster, in the Rehr--Albers representation, with OpenMP parallelisation, a streaming mode that bounds the memory of the table of scattering matrices, a table that is kept between calculations, and the forward-scattering filter inside the recursion. The path enumeration of MsSpec is unchanged and runs whenever the recursion does not apply. Build files were updated for a clean build with current compilers.\\
+{\em Nature of problem:} Photoelectron diffraction intensities are computed from the multiple-scattering series of the scattering path operator on a finite cluster. The number of scattering paths of order $n$ is $(N-1)^n$, so that path-by-path summation is restricted to small clusters, low orders or filters that discard paths. Without high orders it is not possible to see whether the series has converged, and the series cannot be compared with the full matrix inversion at the same level of approximation.\\
+{\em Solution method:} In the Rehr--Albers separable representation the path sum is regrouped by the last bond of the path. A recursion over directed bonds then gives the partial waves of each scattering order from those of the previous order, at a cost proportional to $N^3N_\lambda^2$ per order, where $N_\lambda$ is the size of the Rehr--Albers matrices. The recursion adds the same terms as the enumeration; the forward-scattering filter is kept by a counter in the state. The triple matrices are stored once per energy, or streamed in slabs when they exceed a user-set memory budget, and the recursion is parallelised over the middle atom of each step.\\
+{\em Additional comments including restrictions and unusual features:} Photoelectron diffraction without spin--orbit coupling, spin polarisation or point-group symmetry; Rehr--Albers truncation orders 1 to 8; scattering orders 2 to 10. The plane-wave and distance filters depend on the whole path, and the renormalised series is not available in this form; in these cases the path enumeration runs. The full table of triple matrices needs $(8N_\lambda^2+1)N^3$ bytes. The comparison with EDAC and the convergence study are reproducible with the scripts of the repository.\\[1ex]
+\begin{thebibliography}{0}
+\bibitem{PS1} D. S\'ebilleau, C. Natoli, G. M. Gavaza, H. Zhao, F. Da Pieve, K. Hatada, MsSpec-1.0: A multiple scattering package for electron spectroscopies in material science, Comput. Phys. Commun. 182 (2011) 2567--2579.
+\end{thebibliography}
+\end{small}
+\end{abstract}
+
+\begin{keyword}
+photoelectron diffraction \sep multiple scattering \sep series expansion \sep scattering path operator \sep Rehr--Albers representation \sep MsSpec
+\end{keyword}
+\end{frontmatter}
+
+\section{Introduction}\label{sec:intro}
+Photoelectron diffraction (PED) is the angular pattern of the intensity of photoelectrons that are emitted from a core level of one atom, the emitter, and scattered by the atoms around it~\cite{Fadley1993}. The pattern is formed within a few interatomic distances of the emitter and therefore reflects the local atomic structure, so that its interpretation needs a multiple-scattering calculation on a finite cluster of atoms. MsSpec~\cite{Sebilleau2011} computes PED and related spectroscopies and offers two routes to the scattering path operator of the cluster. The first is the inversion of the full multiple-scattering matrix, which sums all orders at once and whose cost grows as the cube of the matrix size, $[N(\lmax+1)^2]^3$ for $N$ atoms and a maximum angular momentum $\lmax$. The second is the multiple-scattering series expansion, which adds the contributions of scattering orders one after the other~\cite{Sebilleau2018}. The series expansion needs no factorisation of a large matrix, shows which scattering paths build a diffraction feature, and is the basis of the renormalised series whose convergence has been studied recently~\cite{Takatsu2022}. Its drawback is the number of paths: in a cluster of $N$ atoms there are $(N-1)^n$ paths of scattering order $n$, so that in practice the series is limited to small clusters, low orders or filters that drop paths.
+
+The cost of one path is kept small by the separable representation of Rehr and Albers~\cite{Rehr1990}. In this representation each free propagator between two atoms is a short sum of products, so that each scattering event becomes a small matrix of size $\NL=(\nu+1)(\nu+2)/2$, where $\nu$ is the Rehr--Albers truncation order. The representation is the basis of the path expansion in FEFF~\cite{Zabinsky1995,Rehr2000,Rehr2010}, where filters select the important paths. It leaves the exponential number of paths unchanged. Two codes avoid this growth by iterating over scattering orders instead of enumerating paths. EDAC~\cite{GarciaDeAbajo2001} iterates the multiple-scattering equation with a state per atom and the exact propagator, at a cost of order $N^2(\lmax+1)^3$ per iteration. MSCD, whose source is distributed by its authors, works in the Rehr--Albers representation~\cite{Chen1998}; its source shows a state per pair of atoms, a table of triple matrices and a recursion that starts at the detector and is repeated for every detector direction. The recursion over bonds that we use in MsSpec belongs to the same class as the iteration of MSCD, and the idea of iterating over scattering orders is not new. What MsSpec lacked was an implementation of it that reproduces the path rule and the forward-scattering filter of its own series expansion exactly, so that a user can switch between the two summations and compare them term by term.
+
+This article describes that implementation and tests it. We summarise the series expansion and the recursion in Sec.~\ref{sec:theory}, including the forward-scattering filter and the cost of each method. Section~\ref{sec:program} describes the program: how it is switched on, how the table of scattering matrices is stored, streamed and reused, and how to install and run it. In Sec.~\ref{sec:validation} we show that the recursion reproduces path enumeration at the rounding of the output, and, for copper clusters of up to \physAtomsMax\ atoms, we compare the series at scattering orders up to 10 with the full matrix inversion and with the spectral radius of the kernel. Section~\ref{sec:perf} gives the run time and memory against path enumeration and the run time against EDAC on the same clusters. Section~\ref{sec:concl} concludes.
+
+\section{Theory}\label{sec:theory}
+\subsection{The series expansion of the scattering path operator}
+The photoelectron amplitude is built from the scattering path operator $\taum^{je}$, which carries the wave emitted at the emitter $e$ to its last scatterer $j$. It obeys the equation of motion~\cite{Sebilleau2011,Sebilleau2018}
+\begin{equation}\label{eq:motion}
+\taum^{je}=\tm_j\,\delta_{je}+\tm_j\sum_{k\neq j}\Gz^{jk}\,\taum^{ke},
+\end{equation}
+where $\tm_j$ is the atomic $T$-matrix of atom $j$ and $\Gz^{jk}$ the free propagator from atom $k$ to atom $j$. Iterating Eq.~\eqref{eq:motion} gives the series
+\begin{equation}\label{eq:series}
+\taum^{je}=\tm_j\delta_{je}+\tm_j\Gz^{je}\tm_e+\sum_k\tm_j\Gz^{jk}\tm_k\Gz^{ke}\tm_e+\cdots,
+\end{equation}
+which converges when the spectral radius $\rho(\Gz\tm)=\max_i|\lambda_i|$ is below one, where $\lambda_i$ are the eigenvalues of the kernel $\Gz\tm$~\cite{Sebilleau2018,Takatsu2022}. Each term of order $n$ is a sum over sequences of atoms, the scattering paths. Let the cluster have $N$ atoms. A path of order $n$ is a sequence $P=(a_0,a_1,\dots,a_n)$ with $a_0=e$ and, because $\Gz^{jj}$ does not appear in Eq.~\eqref{eq:motion}, consecutive atoms differ:
+\begin{equation}\label{eq:rule}
+a_1\neq e,\qquad a_{k+1}\neq a_k\quad(k=1,\dots,n-1).
+\end{equation}
+A path may return to an atom that it has visited before, including the emitter, and there are $(N-1)^n$ paths of order $n$. In the Rehr--Albers representation~\cite{Rehr1990} the amplitude of a path is a product of small matrices,
+\begin{equation}\label{eq:path}
+A_P(\kh)=\Phiv_{a_{n-1}a_n}(\kh)\,\Fm(a_{n-2},a_{n-1},a_n)\cdots\Fm(a_0,a_1,a_2)\,\Rv_{a_0a_1},
+\end{equation}
+where $\Rv_{ea_1}$ is a vector of length $\NL$ for each final-state channel; it holds the emission from the core level and the first propagation to $a_1$. The $\NL\times\NL$ matrix $\Fm(i,j,l)$ describes the scattering at atom $j$ of a wave that comes from $i$ and goes to $l$, together with the propagation from $j$ to $l$: it is the Rehr--Albers scattering matrix in the bond frames, multiplied by the propagation factor $\exp(\mathrm{i}kR_{jl})/R_{jl}$ and the Debye--Waller factor of the step. The row $\Phiv_{jl}(\kh)$ describes the last scattering at $l$ into the detector direction $\kh$, with the phase of the outgoing wave. The intensity at scattering order $\nmax$ is $|A_0(\kh)+\sum_{n=1}^{\nmax}\sum_{P\in\mathcal{P}_n}A_P(\kh)|^2$, summed over the final-state channels, where $A_0$ is the direct wave and $\mathcal{P}_n$ the set of paths of order $n$. The path enumeration of MsSpec evaluates Eq.~\eqref{eq:path} for every path; its cost at order $n$ is of order $n(N-1)^n\NL^3$.
+
+\subsection{The recursion over bonds}\label{sec:rec}
+The matrix $\Fm(i,j,l)$ depends on the triple $(i,j,l)$ and on nothing else. It depends on the incoming bond $i\to j$ because the Rehr--Albers components are defined in the frame of each bond, so that the scattering at $j$ involves the rotation from the frame of $i\to j$ into the frame of $j\to l$. A state that consists of the current atom alone is therefore not sufficient in this representation. The smallest state that carries all the memory that the rest of the path needs is the last bond, the directed edge $(j\to l)$. We define the edge state of order $n$ as the partial sum
+\begin{equation}\label{eq:state}
+\Sv_n(j,l)=\sum_{\substack{P\in\mathcal{P}_n\\(a_{n-1},a_n)=(j,l)}}\Fm(a_{n-2},a_{n-1},a_n)\cdots\Fm(a_0,a_1,a_2)\,\Rv_{a_0a_1},
+\end{equation}
+over all paths of order $n$ whose last edge is $(j,l)$, so that $\sum_{P\in\mathcal{P}_n}A_P=\sum_{j\neq l}\Phiv_{jl}(\kh)\,\Sv_n(j,l)$. A path of order $n+1$ that ends with the edge $(j,l)$ is a path of order $n$ that ends with some edge $(i,j)$, $i\neq j$, extended by the atom $l\neq j$. The split is unique and, under the rule~\eqref{eq:rule}, every extension is allowed, so that
+\begin{equation}\label{eq:rec}
+\Sv_1(e,l)=\Rv_{el}\ (l\neq e),\quad\Sv_1(i,l)=0\ (i\neq e),\qquad
+\Sv_{n+1}(j,l)=\sum_{i\neq j}\Fm(i,j,l)\,\Sv_n(i,j)\quad(l\neq j).
+\end{equation}
+Equation~\eqref{eq:rec} sums exactly the terms of Eq.~\eqref{eq:path} and only changes the order of the additions. The states $\Sv_n$ do not depend on the detector direction; the direction enters in the last contraction with $\Phiv_{jl}(\kh)$, which costs of order $N^2\NL$ per direction and order.
+
+One order needs $N(N-1)^2$ products of an $\NL\times\NL$ matrix with a state vector, so that its cost is of order $N^3\NL^2$, the same for every $n$. The state has $N(N-1)$ entries of length $\NL$ per final-state channel and is small. The triple matrices are the same at every order, so that they can be computed once and stored, at a memory cost of order $N^3\NL^2$. Scattering order 2 is a special case. Every path starts at the emitter, so that $\Sv_1(i,j)$ is non-zero only for $i=e$, and Eq.~\eqref{eq:rec} for $n=1$ needs only the $(N-1)^2$ triples $(e,j,l)$; the cost of order 2 is of order $N^2\NL^2$ and no table is stored. Figure~\ref{fig:scheme}(a,b) illustrates the regrouping. The third-order paths $e\to a\to b\to c$ and $e\to a\to b\to d$ share the factor $\Fm(e,a,b)\Rv_{ea}$, as do $N-1=13$ paths of the cluster of Fig.~\ref{fig:scheme}; the enumeration evaluates it for each of them, and the recursion computes it once as the edge state $\Sv_2(a,b)$. Up to scattering order 6 this cluster of 14 atoms requires $25\,709\,463$ applications of $\Fm$ in the enumeration and $9\,633$ in the recursion (Fig.~\ref{fig:scheme}(c)).
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{fig_scheme.pdf}
+\caption{\label{fig:scheme}Path enumeration and edge recursion on a cluster of 14 aluminium atoms (three atomic planes, emitter $e$ in magenta in the third plane from the surface). (a) Two third-order paths, $e\to a\to b\to c$ (orange) and $e\to a\to b\to d$ (green), that end in the detector direction $\hat{\mathbf{k}}$ (dashed); their amplitudes share the factors $\Fm(e,a,b)\Rv_{ea}$. (b) The partial waves $\Sv_n(i,j)$ that reach atom $j$ along the bonds from $i_1$ (here the emitter), $i_2$ and $i_3$ (blue; three of the $N-1$ incoming bonds) are scattered into the bond $j\to l$ (red) by the matrices $\Fm(i,j,l)$ and added to form $\Sv_{n+1}(j,l)$. (c) Number of applications of $\Fm$ up to scattering order $n$ for $N=14$.}
+\end{figure}
+
+\subsection{Relation to EDAC and MSCD}\label{sec:rel}
+EDAC~\cite{GarciaDeAbajo2001} works in the full $(\ell,m)$ basis with the exact propagator, so that its state is the wave at one atom, and each iteration costs of order $N^2(\lmax+1)^3$ with an angular-momentum basis of size $(\lmax+1)^2$. In the Rehr--Albers representation the incoming bond matters, as shown above, and the state is a bond. The source of MSCD shows this structure: a state for each ordered pair of atoms, a table of triple matrices, and the rule $i\neq j$ in the sum over the previous atom. It starts the recursion at the detector, so that it is repeated for each detector direction, and it has a per-bond cut table for paths of small amplitude. The recursion of Eq.~\eqref{eq:rec} starts at the emitter, as the path enumeration of MsSpec does, so that the states are shared by all directions of a scan and the table is shared by all directions and all orders. In this respect the new routine is the counterpart, inside MsSpec, of the bond iteration of MSCD, and its cost class is the same. Compared with an iteration of the EDAC type, its cost of order $N^3\NL^2$ against $N^2(\lmax+1)^3$ favours small clusters and small Rehr--Albers orders, and disfavours large clusters; Sec.~\ref{sec:edac} quantifies this.
+
+\subsection{Forward-scattering filter}
+MsSpec can drop paths with too many large-angle scatterings (forward-scattering filter, \code{IFWD}=1). Along a path it counts the scatterers $a_k$ ($k=1,\dots,n-1$) whose scattering angle lies outside a forward-scattering cone (and, for atom types for which back scattering is allowed, outside a back-scattering cone), and it drops the path when the count exceeds \code{NTHOUT}. Each term of the count depends only on the triple $(a_{k-1},a_k,a_{k+1})$. The filter is therefore kept exactly by adding the count $c$ to the state, $\Sv_{n+1}(j,l,c+\delta_{ijl})\mathrel{+}=\Fm(i,j,l)\,\Sv_n(i,j,c)$, where $\delta_{ijl}\in\{0,1\}$ marks a large-angle triple, and terms with $c+\delta_{ijl}>\min(\code{NTHOUT},\nmax-1)$ are dropped; the amplitude is the sum over $c$. The plane-wave and distance filters depend on the whole path and cannot be written in this form. With them the program uses the path enumeration.
+
+\section{Program}\label{sec:program}
+\subsection{Place in MsSpec and activation}
+The recursion is part of the series-expansion module for photoelectron diffraction without spin--orbit coupling, spin polarisation or point-group symmetry (\code{phd\_se\_noso\_\allowbreak nosp\_\allowbreak nosym}). It is an opt-in: the environment variable \code{MSSPEC\_EDGEDP=1} requests it, and it is used when the calculation satisfies the conditions listed in the repository README (Rehr--Albers order 1 to 8, scattering order 2 or higher, no plane-wave or distance filter, constant Rehr--Albers order along the path, no renormalisation). Otherwise the path enumeration runs and prints the reason. First-order paths and the direct wave are always computed by the routines of the path enumeration. The emission vectors $\Rv$, the triple matrices $\Fm$ and the final rows $\Phiv$ are built with the MsSpec routines for the Rehr--Albers scattering matrices, so that the recursion uses the same physics as the enumeration, and the edge sums of Eq.~\eqref{eq:state} are handed to the routine that forms the intensity in the path code. The user interface is the unchanged Python interface of MsSpec.
+
+\subsection{Table of scattering matrices, streaming, threads and reuse}
+The triple matrices, with all scalar factors included, are stored as single-precision complex numbers, as in the rest of the module, together with one byte for the filter offset $\delta_{ijl}$. The full table needs $(8\NL^2+1)N^3$ bytes. When this exceeds a budget (default \maxGB~GB, set with \code{MSSPEC\_EDGEDP\_MAXGB}), the program streams the table: it keeps in memory as many slabs $\Fm(\cdot,j,\cdot)$ of a given middle atom $j$ as fit in the budget and rebuilds the others at each order. Both modes give the same numbers, and \SM{sec:mem} lists the size of the table for every case of this article. The table depends on the cluster, the energy, the $T$-matrices and the scattering settings, but not on the emitter or the detector direction, so that it is built once per energy and used for all directions of a scan, and it is kept in memory after a calculation and reused by the next calculation of the same Python process when the inputs are equal, for example a second scan or a different scattering order. The recursion is parallelised with OpenMP over the middle atom $j$; all writes of one $j$ go to the edges $(j,l)$, so that threads never write to the same state, and the construction of the table is parallelised in the same way.
+
+\subsection{Installation, use and distribution}
+The code is distributed as a Python package with Fortran extensions. With a Fortran compiler (tested with GNU Fortran 15), Python 3 and the requirements of MsSpec, the series-expansion module is built from the folder \code{code} with \code{make pybinding NO\_VENV=1 PYTHON=python}; the path-search, matrix and summation routines are compiled with \code{-O3 -march=native -ffast-math} and OpenMP, all other routines with \code{-O2}. A calculation is the usual MsSpec script; the recursion is requested by two environment variables,
+\begin{verbatim}
+export MSSPEC_EDGEDP=1
+export OMP_NUM_THREADS=8
+\end{verbatim}
+and the user script is not changed. The folder \code{examples} of the distribution contains the input script of a complete test run (copper cluster of 50 atoms, Cu 2p, polar scan), the reference output of the path enumeration and of the full inversion, and a script that compares a new run with them. The README describes every file of the package, the options of the program and the conditions under which the recursion runs, and the folder \code{baselines} builds the path-enumeration codes that are used in Sec.~\ref{sec:perf}.
+
+\section{Validation}\label{sec:validation}
+\subsection{Agreement with path enumeration}
+The recursion must give the sum of the same terms as the enumeration. We compare the intensities of both on clusters of aluminium, copper, nickel (face-centred cubic) and iron (body-centred cubic) with three to five atomic planes, hemispherical, with the emitter in the third plane from the surface; the clusters have \nAtomsMin\ to \nAtomsMax\ atoms. The Rehr--Albers orders are 1, 2, 3 and 8, the scattering orders 2, 3, 4 and 6, with $\lmax=12$ on every atom, a polar scan of \nTheta\ angles and the default kinetic energy of 2p emission. As a measure of the difference we use the largest difference over the scan, divided by the peak intensity. The program writes the intensities with six significant digits, so that differences of order $10^{-6}$ to $10^{-5}$ of the peak are at the rounding of the output; a calculation in double precision of the state and of the table gives the same differences to the enumeration as the single-precision calculation (\SM{sec:prec}). Over all test cases in which the enumeration finishes within the time limit, the largest difference is $\accDVMax$ of the peak, with a root-mean-square difference below $\accDVRms$. The parallel enumeration (which sums the same paths in another order) differs from the serial enumeration by up to $\accVPMax$, so that the recursion is about as close to the serial enumeration as the parallel enumeration is.
+
+Figure~\ref{fig:theta} shows polar scans of the three methods for four cases of increasing size, and Fig.~\ref{fig:stereo} the stereographic maps of the same cases. The curves and the maps cannot be told apart; the differences are of the order of the last written digit and are largest where the intensity is largest. The recursion therefore reproduces the full angular distribution, not only one polar cut. For the polar scans the largest difference of the recursion to the serial enumeration is $\thDVMax$ of the peak, and for the stereographic maps ($\stPoints$ directions each) it is $\stDVMax$ of the maximum of the map.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{fig_theta.pdf}
+\caption{\label{fig:theta}Polar scans $I(\theta)$ at $\phi=0$ for four clusters in which all methods finish. Top: intensity divided by the peak of the serial path-enumeration scan; serial enumeration (black, solid), parallel enumeration (orange, dashed) and edge recursion on one thread (blue, dotted). Bottom: difference to the serial enumeration divided by its peak, in units of $10^{-6}$.}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{fig_stereo.pdf}
+\caption{\label{fig:stereo}Stereographic maps $I(\theta,\phi)$ for the four clusters of Fig.~\ref{fig:theta}, one cluster per row. The radius is $\tan(\theta/2)$ with circles at $\theta=30^\circ$ and $60^\circ$; $\phi=0^\circ$ is at the top and increases clockwise. Columns 1--3: serial enumeration, parallel enumeration and edge recursion on one grey scale per row. Columns 4 and 5: absolute difference of the edge recursion and of the parallel enumeration to the serial enumeration, divided by the maximum of the serial map, in units of $10^{-6}$, with one colour scale per row. For plotting, each polar ring is interpolated linearly onto a common azimuth grid; the differences quoted in the text are taken at the computed directions.}
+\end{figure}
+
+\subsection{Comparison with the full matrix inversion}\label{sec:conv}
+The enumeration cannot reach the scattering orders at which the series is expected to converge, so that until now the series of MsSpec could not be compared with the exact result at the level of the same approximations. The recursion makes this comparison possible. We take copper clusters of \physAtomsA\ and \physAtomsB\ atoms (hemispherical, (001) surface, emitter in the third plane), Cu 2p emission at the kinetic energies \physKeA\ and \physKeB\,eV, $\lmax=12$ and the polar scan of the previous section, and we compare the series at scattering orders 1 to 10 and Rehr--Albers orders $\nu=1$ to 8 with the full inversion of MsSpec, which uses the exact spherical-wave propagator and the same phase shifts, cluster and $\lmax$. As a measure we use the relative $L^2$ difference of the scans after both are divided by their peak, which removes a common normalisation; the mean intensities of the two summations differ by \physRatioRange\,\%, depending on the cluster and the energy.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{fig_conv.pdf}
+\caption{\label{fig:conv}Series against the full matrix inversion for copper clusters, Cu 2p. (a) Polar scans of the full inversion (black) and of the series at $\nu=\physNuShow$ for scattering orders 1, 2, 3 and 10 (colours), \physAtomsB\ atoms, \physKeA\,eV; each scan is divided by its peak. (b,c) Relative $L^2$ difference of the series to the inversion against the scattering order for several Rehr--Albers orders $\nu$, at \physKeA\,eV (b) and \physKeB\,eV (c); filled symbols \physAtomsB\ atoms, open symbols \physAtomsA\ atoms. (d) Spectral radius of the kernel $\Gz\tm$ against kinetic energy for the clusters of (b,c); the series converges only where it is below one.}
+\end{figure}
+
+\physConvText
+
+\section{Performance}\label{sec:perf}
+\subsection{Protocol}
+We compare four ways to run the same calculation: the edge recursion on one thread and on 8 threads; the serial path enumeration of MsSpec (one thread); and the parallel path enumeration, which is the same enumeration with OpenMP over the first scattering atom and a per-thread cache of the rotation matrices, on 8 threads. All four are built in the same way: the path-search, matrix and summation routines with \code{-O3 -march=native -ffast-math}, all other routines with \code{-O2 -ffast-math}, the threaded codes with OpenMP in these routines, and the same phase-shift library. The tests use the clusters of Sec.~\ref{sec:validation} and the scattering orders 2, 3, 4 and 6. Each run is one process, and its time is the wall clock of the whole process, from the start of the program to the end of the output, so that it includes the construction of the cluster, the phase shifts, the series and the output. Memory is the peak resident set size of the process. One method runs at a time; each method has one untimed warm-up run; every case is repeated three times with the order of the methods rotated, and we report the median. The two one-thread methods, the recursion and the serial enumeration, are timed together, and the two eight-thread methods together. A path-enumeration run is stopped after 120~s and recorded as timed out; the higher orders of the same series are then also counted as timed out. The machine is a laptop with an Intel Core i7-13700H and 31~GB of memory, running GNU Fortran \gfortran. The \SM{sec:runs} gives the protocol and every result.
+
+\subsection{Time and memory against path enumeration}\label{sec:time}
+At scattering order 2 all methods take about the same time, because they handle the same $(N-1)^2$ terms and the set-up common to all of them dominates; the median speed-up is \spVanMedOTwo\ against the serial enumeration and \spParMedOTwo\ against the parallel enumeration. From order 3 on the recursion is as fast as or faster than the enumeration, and its advantage grows with the scattering order and the size of the cluster (Fig.~\ref{fig:speedup}). Against the serial enumeration the median speed-up is \spVanMedOThree\ at order 3, \spVanMedOFour\ at order 4 and \spVanMedOSix\ at order 6; against the parallel enumeration, both on 8 threads, it is \spParMedOThree, \spParMedOFour\ and \spParMedOSix. These medians are taken over the clusters in which the enumeration finishes within the time limit, which at order 6 are the smallest clusters. The largest speed-ups, \spVanMax\ and \spParMax, occur for the 14-atom clusters at order 6 and are an upper end of the range, not a typical value. For the 83-atom aluminium cluster at order 4 and $\nu=1$ the serial enumeration exceeds the time limit and the parallel enumeration needs \bigApar~s, while the recursion needs \bigAdpOne~s on one thread and \bigAdpEight~s on eight. At $\nu=8$ and order 6 both enumerations exceed the limit, and the recursion needs \bigBdpOne~s on one thread and \bigBdpEight~s on eight. The time of the recursion changes little with the scattering order: over the test set its time at order 6 is a median \dpGrowMed\ times its time at order 2, and at most \dpGrowMax\ times (\dpGrowMaxCase), where the work of the $N^3\NL^2$ products of each order is largest while order 2 needs no table.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{fig_speedup.pdf}
+\caption{\label{fig:speedup}Speed-up of the edge recursion against the time of the path-enumeration run, in all clusters where the enumeration finished. (a) Serial enumeration against the recursion on 1 thread. (b) Parallel enumeration against the recursion, both on 8 threads. Colour gives the scattering order, marker shape the metal; open markers are Rehr--Albers orders 1 and 2, filled markers 3 and 8. The dashed line marks equal time.}
+\end{figure}
+
+The path-enumeration runs need \rssVanMin\ to \rssVanMax~GB in every case. The recursion needs at most \rssDpRAoneMax~GB at $\nu=1$, where the triple matrices are $3\times3$. At $\nu=8$ the matrices are $45\times45$ and the memory grows as $N^3$: the full table would need \memRAeightFifty~GB for 50 atoms and \memRAeightEightyThree~GB for 83 atoms. Above the budget of \maxGB~GB the table is streamed; this concerns the clusters of \nStreamAtoms\ atoms at $\nu=8$ and scattering orders \nStreamOrders. At order 2 no table is built. The peak then stays at \rssDpMax~GB (\rssDpMaxCase). Figure~\ref{fig:memacc} shows the memory against the number of atoms and the distribution of the agreement over all cases.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{fig_mem_acc.pdf}
+\caption{\label{fig:memacc}Memory and agreement. (a) Peak resident memory of the recursion against the number of atoms, for each Rehr--Albers order (largest of the 1- and 8-thread runs), and of all path-enumeration runs (grey crosses). The dashed line is the default budget of the triple table; above it the table is streamed. (b) Histogram over cases of the largest difference over the polar scan, divided by the peak intensity, for each pair of methods. The dashed line marks $10^{-5}$.}
+\end{figure}
+
+\subsection{Comparison with EDAC}\label{sec:edac}
+EDAC is the other stand-alone code that iterates over scattering orders, and it is the natural reference for the time of an iteration. The two programs use different scattering potentials and radial matrix elements, so that we compare their run time and not their intensities. We built EDAC from its published source with the same compiler options as the MsSpec routines, and we ran both on the same copper clusters (atoms and emitter identical) with $\lmax=12$, one thread, and 141 emission directions for MsSpec and 142 for EDAC, under the protocol of Sec.~\ref{sec:perf}. \physEdacText
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=0.85\textwidth]{fig_edac.pdf}
+\caption{\label{fig:edac}End-to-end run time of EDAC and of the edge recursion on one thread against the number of atoms of the copper cluster, for scattering orders 2, 6 and 10 and Rehr--Albers orders $\nu=1$ and 3. Median of three repetitions; for 183 atoms at $\nu=3$ the table is kept in memory (budget 8~GB).}
+\end{figure}
+
+\section{Conclusions}\label{sec:concl}
+A recursion over the directed bonds of a cluster, in the Rehr--Albers representation, replaces the enumeration of scattering paths in the series expansion of MsSpec. It sums the same terms, keeps the path rule with returns and the forward-scattering filter exactly, and reproduces the enumeration at the rounding of the output. Its cost is of order $N^3\NL^2$ per scattering order instead of a number of paths that grows as $(N-1)^n$, so that it takes the same time as the enumeration at scattering order 2 and is faster from order 3, by a median factor of \spVanMedOFour\ at order 4. It makes the series available to orders and cluster sizes at which its convergence towards the full matrix inversion can be followed, and \physConcl. The memory of the table of scattering matrices grows as $N^3\NL^2$ and is bounded by a streaming mode. The program is an option of MsSpec, and the path enumeration remains the reference to which it can be compared at any time.
+
+\section*{Data and code availability}
+The code, the examples, the scripts that produce every number, table and figure of this article, and the data of all runs are available at \url{https://github.com/medmo13/msspec_fast_SE}.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Mohammed Benaissa:} Conceptualization, Methodology, Software, Validation, Investigation, Writing -- original draft.
+
+\section*{Declaration of competing interest}
+The author declares no competing interests.
+
+\section*{Acknowledgements}
+M. Benaissa acknowledges partial funding from Horizon Europe MSCA Doctoral Network grant no.\ 101073486, EUSpecLab, funded by the European Union. This work is supported by Le Centre National de la Recherche Scientifique (CNRS), France.
+
+\section*{Declaration of generative AI use}
+Claude Code (Anthropic) was used to help write and test parts of the code, the run scripts and the analysis and plotting scripts, to start and monitor the calculations, to improve the writing and to collect references; the author checked the results and the text. All figures are plots of computed data made by these scripts; no generative AI tool was used to create or alter images.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+\ifarxiv
+\appendix
+\input{supp_body}
+\fi
+\end{document}

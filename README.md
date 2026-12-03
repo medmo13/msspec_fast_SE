@@ -51,6 +51,15 @@ python paper_data/scripts/scans.py
 python paper_data/scripts/stereo.py stfull Al_fcc:3:1:6,Ni_fcc:4:1:4,Fe_bcc:5:3:4,Al_fcc:5:8:3
 ```
 
+## Example and comparison with the full inversion and with EDAC
+
+`examples/` holds a complete test run (Cu(001), 50 atoms, Cu 2p at 297 eV): `run_example.py` runs the series by path enumeration and by
+the edge recursion and the full inversion, `compare.py` prints the agreement, and `reference/` has the outputs of the authors' runs
+(see `examples/README.md`). `benchmark/physics/` has the scripts of the convergence study (`run_conv.py`, `run_inv.py`, `run_eig.py`,
+`campaign.sh`) and of the comparison with EDAC (`mk_edac.py` writes the EDAC input from the MsSpec cluster, `edac_timing.py` times both
+programs; the EDAC source is not distributed here: get it from the authors of Phys. Rev. B 63, 075404 and compile it with
+`g++ -O3 -march=native -ffast-math -o edac edac.cpp -lm`). `paper_data/cpip/` has the data, scripts and source of the CPiP article.
+
 ## Licence
 
 GPLv3, as MsSpec (`code/license.txt`).

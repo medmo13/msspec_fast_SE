@@ -1,0 +1,37 @@
+% Supplementary Material for main.tex, CPiP version. Build order: supp, main, supp, main (xr cross-references).
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm,graphicx,booktabs,xcolor,longtable,array}
+\usepackage[section]{placeins}
+\usepackage{xr-hyper}\externaldocument[M-]{main}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{caption}\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\newcommand{\NL}{N_\lambda}
+\newcommand{\lmax}{\ell_{\max}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newif\ifarxiv
+\newcommand{\Mref}[1]{\ref{M-#1}}
+\newcommand{\inmain}[1]{#1}
+\input{numbers.tex}
+\input{numbers_phys.tex}
+\newcommand{\Gz}{G_0}\newcommand{\tm}{t}
+
+\title{Supplementary Material for\\ ``Edge recursion for the multiple-scattering series expansion of photoelectron diffraction in MsSpec''}
+\author{Mohammed Benaissa}
+\date{}
+\setlength{\emergencystretch}{3em}
+\begin{document}
+\maketitle
+\tableofcontents
+
+\section{About this document}\label{sec:about}
+This document gives the details behind the main text: the methods and the run protocol (Sec.~\ref{sec:runs}), the timing figure for all Rehr--Albers truncation orders (Sec.~\ref{sec:alltime}), the memory model of the triple table (Sec.~\ref{sec:mem}), the precision of the table (Sec.~\ref{sec:prec}), the convergence runs (Sec.~\ref{sec:physproto}), the comparison with EDAC (Sec.~\ref{sec:edacproto}), the table of every case (Sec.~\ref{sec:table}) and the map from scripts to figures (Sec.~\ref{sec:repro}). Every number here and in the main text is written by \code{scripts/make\_numbers.py} into \code{numbers.tex}, from the result files listed in Sec.~\ref{sec:repro}.
+
+\input{supp_body.tex}
+\end{document}
