@@ -1952,9 +1952,9 @@ C  Conditions: no filter, no triple-dependent Debye-Waller factor
       OK=(IFWD.EQ.0).AND.(IPW.EQ.0).AND.(ILENGTH.EQ.0).AND.(I_NO.EQ.0)
      &.AND.(ISPEED.EQ.1)
       IF(IDWSPH.NE.1) THEN
-        IF(IDCM.NE.0) OK=.FALSE.
+        IF(IDCM.EQ.1) OK=.FALSE.
         DO KT=1,N_PROT
-          IF(UJ2(KT).NE.0.) OK=.FALSE.
+          IF(UJ2(KT).GT.1.E-15) OK=.FALSE.
         ENDDO
       ENDIF
       IF(.NOT.OK) THEN
