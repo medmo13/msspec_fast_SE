@@ -284,6 +284,7 @@ C
       DOUBLE PRECISION TOT,EXPCT,DNL
       DOUBLE PRECISION BYTES
       LOGICAL STREAM
+      LOGICAL FDONE
       CHARACTER*8 STRENV
       INTEGER STRLEN,STRSTAT
       COMPLEX, ALLOCATABLE, DIMENSION(:,:,:,:) :: FPJ
@@ -307,6 +308,15 @@ C
 C
 C  NO=2,3: separate code path (EDGEDP_RUN_G); this routine is NO=1 only.
 C
+C  Factorised recursion (MSSPEC_EDGEDP_FACT=1), no triple table
+      CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_FACT',STRENV,
+     &STRLEN,STRSTAT)
+      IF(STRSTAT.EQ.0.AND.STRLEN.GE.1) THEN
+        IF(STRENV(1:1).EQ.'1') THEN
+          CALL EDGEDP_RUN_F(IATL,JE,ZSURF,NTOMP,FDONE)
+          IF(FDONE) RETURN
+        ENDIF
+      ENDIF
       IF(PF_NO.GT.1) THEN
         CALL EDGEDP_RUN_G(IATL,JE,ZSURF,NTOMP)
         RETURN
@@ -1188,6 +1198,12 @@ C$OMP END DO
 C$OMP END PARALLEL
       ENDIF
       CALL SYSTEM_CLOCK(TC2)
+      CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_FTEST',STRENV,
+     &STRLEN,STRSTAT)
+      IF(STRSTAT.EQ.0.AND.STRLEN.GE.1.AND.ALLOCATED(FPG)) THEN
+        IF(STRENV(1:1).EQ.'1') CALL EDGEDP_FTEST(NA,NL,NLAM,LIST,ATY,
+     &STH,SPH,SRHO,SR,FPG,JE)
+      ENDIF
 C
 C  First state S_1(IATL,a1) = CEX(1)/k * R1(row,lam1)  (as PATHACC_G)
 C
@@ -1549,5 +1565,937 @@ C  table if it fits; else streaming with as many cached j-slabs as fit.
         IF(IOS.NE.0.OR.GB.LE.0.D0) GB=1.5D0
       ENDIF
       EDGEDP_BUDGET=GB*1.D9
+      RETURN
+      END
+C
+C=======================================================================
+C
+C  FACTORISED EDGE RECURSION (2026-12-04, MSSPEC_EDGEDP_FACT=1)
+C
+C  MATDIF gives, for the triple i->j->l (general branch),
+C    F(lam2,lam1) = 1/k sum_l (2l+1) t_l(j) H_jl(|mu2|+nu2,l) H_ij(nu1,l)
+C                   EXPF(|mu1|,l)/EXPF(|mu2|,l) G_l(mu2,mu1)
+C  with G_l the rotation factor of EULER(out,in) (EDGEDP_GROT).  If G_l
+C  splits through a fixed reference direction into a factor of the
+C  outgoing bond and a factor of the incoming bond, F is a sum over (l,m)
+C  of OUT(j->l) x IN(i->j) and the recursion needs no triple table.
+C
+      SUBROUTINE EDGEDP_GROT(TH1,PH1,TH2,PH2,LMJ,G)
+C  Rotation factor of MATDIF for EULER(TH1,PH1,TH2,PH2,.,1), for all
+C  signed (p,q) in -l..l; p is the index of lambda2, q of lambda1.
+      USE DIM_MOD
+      REAL TH1,PH1,TH2,PH2
+      INTEGER LMJ
+      COMPLEX G(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      REAL RLM(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      REAL A,B,C,SP,SQ
+      INTEGER L,P,Q,AP,AQ
+      COMPLEX IC
+      IC=(0.,1.)
+      CALL EULER(TH1,PH1,TH2,PH2,A,B,C,1)
+      CALL DJMN(B,RLM,LMJ)
+      DO L=0,LMJ
+        DO P=-L,L
+          AP=ABS(P)
+          SP=1.
+          IF(MOD(AP,2).EQ.1) SP=-1.
+          DO Q=-L,L
+            AQ=ABS(Q)
+            SQ=1.
+            IF(MOD(AQ,2).EQ.1) SQ=-1.
+            IF(P.EQ.0.AND.Q.EQ.0) THEN
+              G(P,Q,L)=RLM(0,0,L)
+            ELSEIF(Q.EQ.0) THEN
+              IF(P.GT.0) THEN
+                G(P,Q,L)=RLM(AP,0,L)*CEXP(-IC*FLOAT(AP)*A)
+              ELSE
+                G(P,Q,L)=RLM(AP,0,L)*SP*CEXP(IC*FLOAT(AP)*A)
+              ENDIF
+            ELSEIF(P.EQ.0) THEN
+              IF(Q.GT.0) THEN
+                G(P,Q,L)=RLM(0,AQ,L)*SQ*CEXP(-IC*FLOAT(AQ)*C)
+              ELSE
+                G(P,Q,L)=RLM(0,AQ,L)*CEXP(IC*FLOAT(AQ)*C)
+              ENDIF
+            ELSEIF(P.GT.0.AND.Q.GT.0) THEN
+              G(P,Q,L)=RLM(AP,AQ,L)*SQ*CEXP(-IC*(FLOAT(AQ)*C+FLOAT(AP)*A))
+            ELSEIF(P.LT.0.AND.Q.GT.0) THEN
+              G(P,Q,L)=RLM(AP,-AQ,L)*SP*CEXP(IC*(FLOAT(AP)*A-FLOAT(AQ)*C))
+            ELSEIF(P.GT.0.AND.Q.LT.0) THEN
+              G(P,Q,L)=RLM(AP,-AQ,L)*SQ*CEXP(IC*(FLOAT(AQ)*C-FLOAT(AP)*A))
+            ELSE
+              G(P,Q,L)=RLM(AP,AQ,L)*SP*CEXP(IC*(FLOAT(AQ)*C+FLOAT(AP)*A))
+            ENDIF
+          ENDDO
+        ENDDO
+      ENDDO
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_FTEST(NA,NL,NLAM,LIST,ATY,STH,SPH,SRHO,SR,FPG,
+     &JE)
+C  Test (MSSPEC_EDGEDP_FTEST=1): rebuild every triple matrix of the table
+C  (a) from EDGEDP_GROT(out,in) directly, (b) through the reference
+C  direction with G(out,in)=G(ref,in)G(out,ref), (c) with
+C  G(out,in)=G(out,ref)G(ref,in); print the largest differences.
+      USE DIM_MOD
+      USE APPROX_MOD
+      USE EXPFAC_MOD
+      USE LINLBD_MOD
+      USE RA_MOD
+      USE TRANS_MOD
+      USE INIT_L_MOD
+      IMPLICIT NONE
+      INTEGER NA,NL,NLAM,JE,LIST(NA),ATY(NA)
+      REAL STH(NA,NA),SPH(NA,NA),SR(NA,NA)
+      COMPLEX SRHO(NA,NA),FPG(NLAM,NLAM,NA,NA,NA)
+      COMPLEX G0(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      COMPLEX GA(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      COMPLEX GB(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      COMPLEX GC(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      COMPLEX GD(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      COMPLEX H1(0:NO_ST_M,0:NL_M-1),H2(0:NO_ST_M,0:NL_M-1)
+      COMPLEX FA,FB,FC,FD,SA,SB,SC,SD,PRE,FSC,IC
+      REAL THR,PHR,EA,EB,EC,ED,FMX,E1,E2,E3,E4,COSB,XA,XB,XC,WM
+      INTEGER IA,IB,KA,I,J,L,LL,M,NO1,NO2,NU1,NU2,MU1,MU2,L1,L2,LMJ,JT
+      INTEGER LMIN,NT,NBAD
+      DATA THR,PHR /1.2345,0.5678/
+      IC=(0.,1.)
+      EA=0.
+      EB=0.
+      EC=0.
+      ED=0.
+      FMX=0.
+      NT=0
+      NBAD=0
+      DO KA=1,NL
+        J=LIST(KA)
+        JT=ATY(J)
+        LMJ=LMAX(JT,JE)
+        DO IA=1,NL
+          I=LIST(IA)
+          IF(I.EQ.J) CYCLE
+          CALL POLHAN(ISPHER,MIN(NO,NO_ST_M),LMJ,SRHO(I,J),H1)
+          CALL EDGEDP_GROT(THR,PHR,STH(I,J),SPH(I,J),LMJ,GA)
+          CALL EDGEDP_GROT(STH(I,J),SPH(I,J),THR,PHR,LMJ,GD)
+          DO IB=1,NL
+            L=LIST(IB)
+            IF(L.EQ.J) CYCLE
+            NT=NT+1
+            CALL POLHAN(ISPHER,MIN(NO,NO_ST_M),LMJ,SRHO(J,L),H2)
+            CALL EDGEDP_GROT(STH(J,L),SPH(J,L),STH(I,J),SPH(I,J),LMJ,G0)
+            CALL EDGEDP_GROT(STH(J,L),SPH(J,L),THR,PHR,LMJ,GB)
+            CALL EDGEDP_GROT(THR,PHR,STH(J,L),SPH(J,L),LMJ,GC)
+            FSC=CEXP(IC*SRHO(J,L))/SR(J,L)
+            NO1=N_RA(JT)
+            NO2=N_RA(ATY(L))
+            COSB=0.
+            E1=0.
+            E2=0.
+            E3=0.
+            E4=0.
+            DO NU1=0,NO1/2
+              DO MU1=-(NO1-2*NU1),NO1-2*NU1
+                L1=LBD(MU1,NU1)
+                DO NU2=0,NO2/2
+                  DO MU2=-(NO2-2*NU2),NO2-2*NU2
+                    L2=LBD(MU2,NU2)
+                    FA=(0.,0.)
+                    FB=(0.,0.)
+                    FC=(0.,0.)
+                    FD=(0.,0.)
+                    LMIN=MAX(NU1,ABS(MU1),ABS(MU2)+NU2)
+                    DO LL=LMIN,LMJ
+                      PRE=FLOAT(2*LL+1)*TL(LL,1,JT,JE)*H1(NU1,LL)*
+     &H2(ABS(MU2)+NU2,LL)*EXPF(ABS(MU1),LL)/EXPF(ABS(MU2),LL)
+                      SB=(0.,0.)
+                      SC=(0.,0.)
+                      SD=(0.,0.)
+                      DO M=-LL,LL
+                        WM=1.
+                        IF(MOD(ABS(M),2).EQ.1) WM=-1.
+                        SB=SB+GA(MU2,M,LL)*GB(M,MU1,LL)*WM
+                        SC=SC+GC(MU2,M,LL)*GD(M,MU1,LL)*WM
+                        SD=SD+GB(MU2,M,LL)*GA(M,MU1,LL)*WM
+                      ENDDO
+                      FA=FA+PRE*G0(MU2,MU1,LL)
+                      FB=FB+PRE*SB
+                      FC=FC+PRE*SC
+                      FD=FD+PRE*SD
+                    ENDDO
+                    FA=FA*FSC/VK(JE)
+                    FB=FB*FSC/VK(JE)
+                    FC=FC*FSC/VK(JE)
+                    FD=FD*FSC/VK(JE)
+                    IF(NT.LE.40.AND.ABS(FA-FPG(L2,L1,L,I,J)).GT.1.E-4) PRINT '(A,3I4,2I3,2I3,4E12.4)',
+     &'FDBG ijl mu1 nu1 mu2 nu2 FA FPG ',I,J,L,MU1,NU1,MU2,NU2,FA,
+     &FPG(L2,L1,L,I,J)
+                    FMX=MAX(FMX,ABS(FPG(L2,L1,L,I,J)))
+                    E1=MAX(E1,ABS(FA-FPG(L2,L1,L,I,J)))
+                    E2=MAX(E2,ABS(FB-FPG(L2,L1,L,I,J)))
+                    E3=MAX(E3,ABS(FC-FPG(L2,L1,L,I,J)))
+                    E4=MAX(E4,ABS(FD-FPG(L2,L1,L,I,J)))
+                  ENDDO
+                ENDDO
+              ENDDO
+            ENDDO
+            EA=MAX(EA,E1)
+            EB=MAX(EB,E2)
+            EC=MAX(EC,E3)
+            ED=MAX(ED,E4)
+            IF(NBAD.LT.8.AND.E1.GT.1.E-4) THEN
+              NBAD=NBAD+1
+              PRINT '(A,3I5,3E12.4)','FTEST bad triple i,j,l, errA,B,C ',
+     &I,J,L,E1,E3,E4
+              CALL EULER(STH(J,L),SPH(J,L),STH(I,J),SPH(I,J),XA,XB,XC,1)
+              PRINT '(A,3F12.7,E12.4,4F10.6)','FTEST   A,B,C, pi-B, thjl phjl thij phij',
+     &XA,XB,XC,3.141593-ABS(XB),STH(J,L),SPH(J,L),STH(I,J),SPH(I,J)
+            ENDIF
+          ENDDO
+        ENDDO
+      ENDDO
+      PRINT '(A,I9,A,E12.4)','FTEST triples ',NT,' max|F| ',FMX
+      PRINT '(A,4E12.4)','FTEST max rel err (a) G(out,in) (b) G(ref,in)G(
+     &out,ref) (c) G(ref,out)G(in,ref) (d) G(out,ref)G(ref,in): ',
+     &EA/FMX,EB/FMX,EC/FMX,ED/FMX
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_GROTQ(TH1,PH1,TH2,PH2,LMJ,NQ,MODE,G)
+C  Same matrix as EDGEDP_GROT, but only the entries that the factorised
+C  recursion needs: MODE=1: all p, |q|<=NQ (factor of an incoming bond);
+C  MODE=2: |p|<=NQ, all q (factor of an outgoing bond).
+      USE DIM_MOD
+      IMPLICIT NONE
+      REAL TH1,PH1,TH2,PH2
+      INTEGER LMJ,NQ,MODE
+      COMPLEX G(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      REAL RLM(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      COMPLEX EA(1-NL_M:NL_M-1),EC(1-NL_M:NL_M-1),IC
+      REAL A,B,C,SP,SQ,R
+      INTEGER L,P,Q,AP,AQ,P1,P2,Q1,Q2
+      IC=(0.,1.)
+      CALL EULER(TH1,PH1,TH2,PH2,A,B,C,1)
+      CALL DJMN(B,RLM,LMJ)
+      DO P=-LMJ,LMJ
+        EA(P)=CEXP(-IC*FLOAT(P)*A)
+        EC(P)=CEXP(-IC*FLOAT(P)*C)
+      ENDDO
+      DO L=0,LMJ
+        IF(MODE.EQ.1) THEN
+          P1=-L
+          P2=L
+          Q1=-MIN(L,NQ)
+          Q2=MIN(L,NQ)
+        ELSE
+          P1=-MIN(L,NQ)
+          P2=MIN(L,NQ)
+          Q1=-L
+          Q2=L
+        ENDIF
+        DO P=P1,P2
+          AP=ABS(P)
+          SP=1.
+          IF(MOD(AP,2).EQ.1) SP=-1.
+          DO Q=Q1,Q2
+            AQ=ABS(Q)
+            SQ=1.
+            IF(MOD(AQ,2).EQ.1) SQ=-1.
+C  G(p,q)=e^{-ipA} e^{-iqC} r(p,q), r as in EDGEDP_GROT
+            IF(P.GE.0.AND.Q.GE.0) THEN
+              R=RLM(AP,AQ,L)*SQ
+            ELSEIF(P.LT.0.AND.Q.LT.0) THEN
+              R=RLM(AP,AQ,L)*SP
+            ELSEIF(P.LT.0) THEN
+              R=RLM(AP,-AQ,L)*SP
+            ELSEIF(P.EQ.0) THEN
+              R=RLM(0,AQ,L)
+            ELSE
+              R=RLM(AP,-AQ,L)*SQ
+            ENDIF
+            G(P,Q,L)=R*EA(P)*EC(Q)
+          ENDDO
+        ENDDO
+      ENDDO
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_BOND(MODE,TH,PH,RHO,RR,LMJ,NOB,NLAM,KM,FB)
+C  Bond factor of the factorised recursion, for the bond with direction
+C  (TH,PH), RHO=k R, length RR; LMJ = lmax of the middle atom, NOB = RA
+C  order of the lambda index of this bond (type of the scatterer for an
+C  incoming bond, of the next atom for an outgoing bond).
+C  MODE=1 (incoming i->j):  FB(lam1,k) = EXPF(|mu1|,l) H(nu1,l) G(ref,in)(m,mu1)
+C  MODE=2 (outgoing j->l):  FB(lam2,k) = H(|mu2|+nu2,l)/EXPF(|mu2|,l)
+C                                        G(out,ref)(mu2,m) (-1)^m e^{i rho}/R
+C  k = l*l+l+m+1.  Entries outside the Rehr-Albers range are zero.
+      USE DIM_MOD
+      USE APPROX_MOD
+      USE EXPFAC_MOD
+      USE LINLBD_MOD
+      IMPLICIT NONE
+      INTEGER MODE,LMJ,NOB,NLAM,KM
+      REAL TH,PH,RR
+      COMPLEX RHO,FB(NLAM,KM)
+      COMPLEX G(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      COMPLEX H(0:NO_ST_M,0:NL_M-1),FSC,IC
+      REAL THR,PHR,WM
+      INTEGER L,M,K,NU,MU,LAM,NH
+      DATA THR,PHR /1.2345,0.5678/
+      IC=(0.,1.)
+      FB=(0.,0.)
+      NH=MIN(NOB,NO_ST_M,LMJ)
+      CALL POLHAN(ISPHER,NH,LMJ,RHO,H)
+      IF(MODE.EQ.1) THEN
+        CALL EDGEDP_GROTQ(THR,PHR,TH,PH,LMJ,NOB,1,G)
+        DO NU=0,NOB/2
+          DO MU=-(NOB-2*NU),NOB-2*NU
+            LAM=LBD(MU,NU)
+            DO L=MAX(NU,ABS(MU)),LMJ
+              DO M=-L,L
+                K=L*L+L+M+1
+                FB(LAM,K)=EXPF(ABS(MU),L)*H(NU,L)*G(M,MU,L)
+              ENDDO
+            ENDDO
+          ENDDO
+        ENDDO
+      ELSE
+        CALL EDGEDP_GROTQ(TH,PH,THR,PHR,LMJ,NOB,2,G)
+        FSC=CEXP(IC*RHO)/RR
+        DO NU=0,NOB/2
+          DO MU=-(NOB-2*NU),NOB-2*NU
+            LAM=LBD(MU,NU)
+            DO L=ABS(MU)+NU,LMJ
+              DO M=-L,L
+                K=L*L+L+M+1
+                WM=1.
+                IF(MOD(ABS(M),2).EQ.1) WM=-1.
+                FB(LAM,K)=H(ABS(MU)+NU,L)/EXPF(ABS(MU),L)*G(MU,M,L)*WM*
+     &FSC
+              ENDDO
+            ENDDO
+          ENDDO
+        ENDDO
+      ENDIF
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_RUN_F(IATL,JE,ZSURF,NTOMP,DONE)
+C  Factorised edge recursion (header comment above EDGEDP_GROT):
+C     W_n(j)  = sum_(i/=j) IN(i->j) S_n(i,j)            (K x NR per j)
+C     S_(n+1)(j,l) = OUT(j->l) D(j) W_n(j),  D(j) = (2l+1) t_l(j)/k
+C  Cost per order 2 N^2 K NLAM NR, K=(lmax+1)^2; memory: the states, and
+C  the bond factors 2*8 K NLAM N^2 bytes if they fit in the budget (else
+C  they are rebuilt at every order, per middle atom, 2*8 K NLAM N bytes
+C  per thread).  No triple table.  DONE=.FALSE. if a setting couples the
+C  incoming and the outgoing bond (filters, Debye-Waller factor of the
+C  triple); the caller then runs the triple-table recursion.
+      USE DIM_MOD
+      USE APPROX_MOD
+      USE COOR_MOD
+      USE DEBWAL_MOD
+      USE INIT_L_MOD
+      USE LINLBD_MOD
+      USE RA_MOD
+      USE TLDW_MOD
+      USE TRANS_MOD
+      USE VARIA_MOD
+      USE PATHFAST_MOD
+      USE OMP_LIB
+      IMPLICIT NONE
+      INTEGER IATL,JE,NTOMP
+      REAL ZSURF
+      LOGICAL DONE
+C
+      INTEGER NA,NL,NR,NLAM,KM,LMXA,KT,KTYP,KNUM,KATL,IA,IB,I,J,L,K,LL
+      INTEGER M,JT,LMJ,KORD,LF,MFS,IROW,NN,IM,NU1,NU1MX,MU1MX,MU1G,LAM1
+      INTEGER LAMJ,MU,KJ,NUI,NUO,IU
+      INTEGER, ALLOCATABLE, DIMENSION(:) :: LIST,ATY
+      INTEGER, ALLOCATABLE, DIMENSION(:,:) :: IDI,IDO,REPI,REPO
+      INTEGER, ALLOCATABLE, DIMENSION(:) :: KLM,KRA
+      COMPLEX, ALLOCATABLE, DIMENSION(:,:,:) :: FINU,FOUTU
+      LOGICAL USEBLAS,DIRECT
+      REAL, ALLOCATABLE, DIMENSION(:,:) :: SX,SY,SZ,SR,STH,SPH
+      COMPLEX, ALLOCATABLE, DIMENSION(:,:) :: SRHO
+      COMPLEX, ALLOCATABLE, DIMENSION(:,:,:,:) :: SOLD,SNEW,STMP
+      COMPLEX, ALLOCATABLE, DIMENSION(:,:,:) :: FIN,FOUT
+      COMPLEX, ALLOCATABLE, DIMENSION(:,:) :: S2,WT,T2,DK,R1A
+      LOGICAL, ALLOCATABLE, DIMENSION(:,:) :: REACH,RNEW
+      LOGICAL, ALLOCATABLE, DIMENSION(:) :: RJ
+      DOUBLE PRECISION, ALLOCATABLE, DIMENSION(:) :: CJ
+      DOUBLE PRECISION, ALLOCATABLE, DIMENSION(:,:) :: CNT,CNEW
+      DOUBLE PRECISION TOT,EXPCT,DNL,BUDG,BTAB,EDGEDP_BUDGET
+      LOGICAL STORE,OK
+      INTEGER*8 TC0,TC1,TC2,TC3,TC4,TCR
+      COMPLEX IC,ONEC,ZEROC,OVK,COEF1,CFM,EXP_F,RHO01L,COMPL1
+      COMPLEX HLM01(0:NO_ST_M,0:NL_M-1)
+      REAL RLM01(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
+      REAL CTROIS1,PHIJK,TH01L,PHI01L,WM
+      CHARACTER*8 STRENV
+      INTEGER STRLEN,STRSTAT
+C
+      IC=(0.,1.)
+      ONEC=(1.,0.)
+      ZEROC=(0.,0.)
+      DONE=.FALSE.
+      NA=PF_NAT
+      NR=PF_NROW
+      NLAM=PF_NLAM
+C  Conditions: no filter, no triple-dependent Debye-Waller factor
+      OK=(IFWD.EQ.0).AND.(IPW.EQ.0).AND.(ILENGTH.EQ.0).AND.(I_NO.EQ.0)
+     &.AND.(ISPEED.EQ.1)
+      IF(IDWSPH.NE.1) THEN
+        IF(IDCM.NE.0) OK=.FALSE.
+        DO KT=1,N_PROT
+          IF(UJ2(KT).NE.0.) OK=.FALSE.
+        ENDDO
+      ENDIF
+      IF(.NOT.OK) THEN
+        PRINT '(A)','EDGEDP: factorised recursion not applicable '//
+     &'(filter, ISPEED or Debye-Waller factor); triple table used'
+        RETURN
+      ENDIF
+      CALL SYSTEM_CLOCK(TC0,TCR)
+      ALLOCATE(LIST(NA),ATY(NA))
+      ATY=0
+      NL=0
+      DO KTYP=1,N_PROT
+        DO KNUM=1,NATYP(KTYP)
+          KATL=NCORR(KNUM,KTYP)
+          IF(KATL.GE.1.AND.KATL.LE.NA) THEN
+            NL=NL+1
+            LIST(NL)=KATL
+            ATY(KATL)=KTYP
+          ENDIF
+        ENDDO
+      ENDDO
+      LMXA=0
+      DO KT=1,N_PROT
+        LMXA=MAX(LMXA,LMAX(KT,JE))
+      ENDDO
+      KM=(LMXA+1)**2
+C  MATMUL by default; MSSPEC_EDGEDP_BLAS=1 uses CGEMM (then set
+C  OPENBLAS_NUM_THREADS=1: it is called inside the OpenMP loop)
+      USEBLAS=.FALSE.
+      CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_BLAS',STRENV,
+     &STRLEN,STRSTAT)
+      IF(STRSTAT.EQ.0.AND.STRLEN.GE.1) THEN
+        IF(STRENV(1:1).EQ.'1') USEBLAS=.TRUE.
+      ENDIF
+      DIRECT=.FALSE.
+      CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_DIRECT',STRENV,
+     &STRLEN,STRSTAT)
+      IF(STRSTAT.EQ.0.AND.STRLEN.GE.1) THEN
+        IF(STRENV(1:1).EQ.'1') DIRECT=.TRUE.
+      ENDIF
+C
+C  Segment geometry for every ordered pair (as EDGEDP_RUN_G)
+C
+      ALLOCATE(SX(NA,NA),SY(NA,NA),SZ(NA,NA),SR(NA,NA))
+      ALLOCATE(STH(NA,NA),SPH(NA,NA),SRHO(NA,NA))
+      SX=0.
+      SY=0.
+      SZ=0.
+      SR=1.
+      STH=0.
+      SPH=0.
+      SRHO=ZEROC
+      DO IA=1,NL
+        I=LIST(IA)
+        DO IB=1,NL
+          J=LIST(IB)
+          IF(I.NE.J) THEN
+            SX(I,J)=SYM_AT(1,J)-SYM_AT(1,I)
+            SY(I,J)=SYM_AT(2,J)-SYM_AT(2,I)
+            SZ(I,J)=SYM_AT(3,J)-SYM_AT(3,I)
+            SR(I,J)=SQRT(SX(I,J)*SX(I,J)+SY(I,J)*SY(I,J)+SZ(I,J)*SZ(I,J))
+            SRHO(I,J)=VK(JE)*SR(I,J)
+            CTROIS1=SZ(I,J)/SR(I,J)
+            IF(CTROIS1.GT.1.) THEN
+              CTROIS1=1.
+            ELSEIF(CTROIS1.LT.-1.) THEN
+              CTROIS1=-1.
+            ENDIF
+            STH(I,J)=ACOS(CTROIS1)
+            COMPL1=SX(I,J)+IC*SY(I,J)
+            CALL ARCSIN(COMPL1,CTROIS1,PHIJK)
+            SPH(I,J)=PHIJK
+          ENDIF
+        ENDDO
+      ENDDO
+C  Middle-atom factor D(k,type) = (2l+1) t_l / k (-1)^m is in OUT; here
+C  only (2l+1) t_l / k, per type
+      ALLOCATE(DK(KM,N_PROT))
+      DK=ZEROC
+      DO KT=1,N_PROT
+        DO LL=0,LMAX(KT,JE)
+          DO M=-LL,LL
+            DK(LL*LL+LL+M+1,KT)=FLOAT(2*LL+1)*TL(LL,1,KT,JE)/VK(JE)
+          ENDDO
+        ENDDO
+      ENDDO
+C
+C  Distinct bonds.  IN(i->j) depends only on the bond vector R_j-R_i,
+C  lmax of j and the RA order of j; OUT(j->l) without D only on R_l-R_j,
+C  lmax of j and the RA order of l.  The t-matrix enters only through D,
+C  applied per middle atom.  In a crystal cluster most pairs share a bond
+C  vector, so the factors are stored once per distinct (vector, lmax, RA
+C  order): IDI(i,j), IDO(j,l) point to them.  Vectors are compared after
+C  rounding to 1E-4.
+C
+      ALLOCATE(IDI(NA,NA),IDO(NA,NA),REPI(2,NL*NL),REPO(2,NL*NL))
+      ALLOCATE(KLM(NA),KRA(NA))
+      KLM=0
+      KRA=0
+      DO IA=1,NL
+        I=LIST(IA)
+        KLM(I)=LMAX(ATY(I),JE)
+        KRA(I)=N_RA(ATY(I))
+      ENDDO
+      CALL EDGEDP_UNIQ(NA,NL,LIST,KLM,KRA,SX,SY,SZ,1,IDI,NUI,REPI)
+      CALL EDGEDP_UNIQ(NA,NL,LIST,KLM,KRA,SX,SY,SZ,2,IDO,NUO,REPO)
+      DEALLOCATE(KLM,KRA)
+      BTAB=8.D0*DBLE(KM)*DBLE(NLAM)*DBLE(NUI+NUO)
+      BUDG=EDGEDP_BUDGET()
+      STORE=BTAB.LE.BUDG
+      CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_STREAM',STRENV,
+     &STRLEN,STRSTAT)
+      IF(STRSTAT.EQ.0.AND.STRLEN.GE.1) THEN
+        IF(STRENV(1:1).EQ.'1') STORE=.FALSE.
+      ENDIF
+      PRINT '(A,I2,A,I3,A,I4,A,I9,A,2I8,A,A,A,F10.1,A,L2,A,L2)',
+     &'EDGEDP: FACTORISED, NO=',PF_NO,' NLAM=',NLAM,' K=',KM,
+     &' pairs ',NL*(NL-1),' distinct bonds in/out ',NUI,NUO,
+     &' bond factors ',TRIM(MERGE('stored  ','rebuilt ',STORE)),' (',
+     &BTAB/1.D6,' MB if stored) BLAS',USEBLAS,' DIRECT',DIRECT
+      CALL SYSTEM_CLOCK(TC1)
+C
+C  Bond factors, stored once per distinct bond: FINU(k,lam,u), FOUTU(k,lam,u)
+C
+      IF(STORE) THEN
+        ALLOCATE(FINU(KM,NLAM,NUI),FOUTU(KM,NLAM,NUO))
+C$OMP PARALLEL NUM_THREADS(NTOMP) DEFAULT(SHARED)
+C$OMP& PRIVATE(IU,I,J,L,JT,LMJ,K,FIN)
+        ALLOCATE(FIN(NLAM,KM,1))
+C$OMP DO SCHEDULE(DYNAMIC)
+        DO IU=1,NUI
+          I=REPI(1,IU)
+          J=REPI(2,IU)
+          JT=ATY(J)
+          LMJ=LMAX(JT,JE)
+          CALL EDGEDP_BOND(1,STH(I,J),SPH(I,J),SRHO(I,J),SR(I,J),LMJ,
+     &N_RA(JT),NLAM,KM,FIN(:,:,1))
+          FINU(:,:,IU)=TRANSPOSE(FIN(:,:,1))
+        ENDDO
+C$OMP END DO
+C$OMP DO SCHEDULE(DYNAMIC)
+        DO IU=1,NUO
+          J=REPO(1,IU)
+          L=REPO(2,IU)
+          JT=ATY(J)
+          LMJ=LMAX(JT,JE)
+          CALL EDGEDP_BOND(2,STH(J,L),SPH(J,L),SRHO(J,L),SR(J,L),LMJ,
+     &N_RA(ATY(L)),NLAM,KM,FIN(:,:,1))
+          DO K=1,KM
+            FOUTU(K,:,IU)=FIN(:,K,1)
+          ENDDO
+        ENDDO
+C$OMP END DO
+        DEALLOCATE(FIN)
+C$OMP END PARALLEL
+      ENDIF
+      CALL SYSTEM_CLOCK(TC2)
+C
+C  First state S_1(IATL,a1) = CEX(1)/k * R1(row,lam1)  (as EDGEDP_RUN_G)
+C
+      ALLOCATE(SOLD(NR,NLAM,NA,NA),SNEW(NR,NLAM,NA,NA))
+      ALLOCATE(REACH(NA,NA),RNEW(NA,NA),CNT(NA,NA),CNEW(NA,NA))
+      ALLOCATE(RJ(NA),CJ(NA),R1A(NR,NLAM))
+      SOLD=ZEROC
+      SNEW=ZEROC
+      REACH=.FALSE.
+      CNT=0.D0
+      OVK=ONEC/VK(JE)
+      DO IB=1,NL
+        J=LIST(IB)
+        IF(J.NE.IATL) THEN
+          RHO01L=SRHO(IATL,J)
+          TH01L=STH(IATL,J)
+          PHI01L=SPH(IATL,J)
+          CALL DJMN2(TH01L,RLM01,LF2,2)
+          NN=NO
+          IF(NO.GT.LF2) NN=LF2
+          CALL POLHAN(ISPHER,NN,LF2,RHO01L,HLM01)
+          EXP_F=CEXP(IC*PHI01L)
+          COEF1=CEXP(IC*RHO01L)/SR(IATL,J)*OVK
+          DO LF=LF1,LF2,ISTEP_LF
+            NU1MX=MIN(LF,NO/2)
+            DO MFS=-LF,LF
+              IROW=PF_ROWOFF(LF)+MFS+LF+1
+              IF(MFS.GE.0) THEN
+                CFM=ONEC
+                DO IM=1,MFS
+                  CFM=CFM*EXP_F
+                ENDDO
+              ELSE
+                CFM=ONEC
+                DO IM=1,-MFS
+                  CFM=CFM*CONJG(EXP_F)
+                ENDDO
+              ENDIF
+              DO LAM1=1,NLAM
+                R1A(IROW,LAM1)=ZEROC
+              ENDDO
+              DO NU1=0,NU1MX
+                MU1MX=MIN(LF-NU1,NO-NU1-NU1)
+                DO MU1G=-MU1MX,MU1MX
+                  LAM1=LBD(MU1G,NU1)
+                  R1A(IROW,LAM1)=CFM*TL(LF,1,1,JE)*HLM01(ABS(MU1G)+NU1,
+     &LF)*RLM01(MU1G,MFS,LF)
+                ENDDO
+              ENDDO
+              DO LAM1=1,NLAM
+                SOLD(IROW,LAM1,IATL,J)=COEF1*R1A(IROW,LAM1)
+              ENDDO
+            ENDDO
+          ENDDO
+          REACH(IATL,J)=.TRUE.
+          CNT(IATL,J)=1.D0
+        ENDIF
+      ENDDO
+      CALL SYSTEM_CLOCK(TC3)
+C
+C  Recurrence over the order: one parallel loop over the middle atom j;
+C  it reads the edges into j (SOLD(:,:,:,j)) and writes the edges out of
+C  j (SNEW(:,:,j,:)), so threads never write the same element.
+C
+      DNL=DBLE(NL-1)
+      DO KORD=2,NDIF
+C  Reach and path count (an edge i->j continues to every l /= j)
+        RJ=.FALSE.
+        CJ=0.D0
+        DO IA=1,NL
+          I=LIST(IA)
+          DO IB=1,NL
+            J=LIST(IB)
+            IF(REACH(I,J)) RJ(J)=.TRUE.
+            CJ(J)=CJ(J)+CNT(I,J)
+          ENDDO
+        ENDDO
+        RNEW=.FALSE.
+        CNEW=0.D0
+        TOT=0.D0
+        DO IA=1,NL
+          J=LIST(IA)
+          DO IB=1,NL
+            L=LIST(IB)
+            IF(L.NE.J) THEN
+              RNEW(J,L)=RJ(J)
+              CNEW(J,L)=CJ(J)
+              TOT=TOT+CJ(J)
+            ENDIF
+          ENDDO
+        ENDDO
+        EXPCT=DNL**KORD
+        PRINT '(A,I3,A,ES14.6,A,ES14.6)','EDGEDP: order',KORD,
+     &' paths counted ',TOT,' expected ',EXPCT
+C  One parallel loop over the middle atom J: new states of the edges out
+C  of J, and their sum into PF_Q(:,:,J,:,0) (no two threads share a J)
+C$OMP PARALLEL NUM_THREADS(NTOMP) DEFAULT(SHARED)
+C$OMP& PRIVATE(KATL,J,JT,LMJ,IA,I,IB,L,K,FIN,FOUT,S2,WT,T2,MU,LAMJ,IROW)
+        ALLOCATE(WT(NR,KM),T2(NR,NLAM*NA))
+        IF(.NOT.USEBLAS) ALLOCATE(S2(NR,NLAM*NA))
+        ALLOCATE(FIN(NLAM,NA,KM),FOUT(KM,NLAM,NA))
+        FIN=ZEROC
+        FOUT=ZEROC
+C$OMP DO SCHEDULE(DYNAMIC)
+        DO KATL=1,NL
+          J=LIST(KATL)
+          JT=ATY(J)
+          LMJ=LMAX(JT,JE)
+          SNEW(:,:,J,:)=ZEROC
+          IF(.NOT.RJ(J)) CYCLE
+          IF(STORE.AND.DIRECT) THEN
+            CALL EDGEDP_STEPJ(NR,NLAM,KM,NA,NL,LIST,J,SOLD(1,1,1,J),
+     &IDI(1,J),FINU,NUI,IDO,FOUTU,NUO,DK(1,JT),WT,SNEW)
+          ELSE
+            IF(STORE.AND.KORD.EQ.2) THEN
+C  Order 2: only the edge from the emitter enters J
+              WT=MATMUL(SOLD(:,:,IATL,J),TRANSPOSE(FINU(:,:,IDI(IATL,J))))
+            ELSEIF(STORE) THEN
+C  Gather the slabs of J from the distinct-bond factors
+              DO K=1,KM
+                DO IA=1,NL
+                  I=LIST(IA)
+                  IF(I.NE.J) THEN
+                    FIN(:,I,K)=FINU(K,:,IDI(I,J))
+                  ELSE
+                    FIN(:,I,K)=ZEROC
+                  ENDIF
+                ENDDO
+              ENDDO
+              DO IB=1,NL
+                L=LIST(IB)
+                IF(L.NE.J) THEN
+                  FOUT(:,:,L)=FOUTU(:,:,IDO(J,L))
+                ELSE
+                  FOUT(:,:,L)=ZEROC
+                ENDIF
+              ENDDO
+            ELSE
+              CALL EDGEDP_SLABS(J,JT,LMJ,JE,NA,NL,NLAM,KM,LIST,ATY,STH,SPH,
+     &SRHO,SR,DK(:,JT),FIN,FOUT)
+            ENDIF
+            IF(.NOT.(STORE.AND.KORD.EQ.2)) THEN
+              IF(USEBLAS) THEN
+                CALL CGEMM('N','N',NR,KM,NLAM*NA,ONEC,SOLD(1,1,1,J),NR,FIN,
+     &NLAM*NA,ZEROC,WT,NR)
+              ELSE
+                S2=RESHAPE(SOLD(:,:,:,J),(/NR,NLAM*NA/))
+                WT=MATMUL(S2,RESHAPE(FIN,(/NLAM*NA,KM/)))
+              ENDIF
+            ELSE
+C  the FOUT slab of J (gathered in the ELSEIF branch above for KORD>2)
+              DO IB=1,NL
+                L=LIST(IB)
+                IF(L.NE.J) THEN
+                  FOUT(:,:,L)=FOUTU(:,:,IDO(J,L))
+                ELSE
+                  FOUT(:,:,L)=ZEROC
+                ENDIF
+              ENDDO
+            ENDIF
+C  Middle-atom factor D(k) of J (the stored OUT factors do not hold it)
+            IF(STORE) THEN
+              DO K=1,KM
+                WT(:,K)=WT(:,K)*DK(K,JT)
+              ENDDO
+            ENDIF
+            IF(USEBLAS) THEN
+              CALL CGEMM('N','N',NR,NLAM*NA,KM,ONEC,WT,NR,FOUT,KM,ZEROC,T2,
+     &NR)
+            ELSE
+              T2=MATMUL(WT,RESHAPE(FOUT,(/KM,NLAM*NA/)))
+            ENDIF
+            DO IB=1,NL
+              L=LIST(IB)
+              IF(L.NE.J) SNEW(:,:,J,L)=T2(:,(L-1)*NLAM+1:L*NLAM)
+            ENDDO
+          ENDIF
+C  Add the order KORD contribution to the PATHFAST buffer (slot 0)
+          DO IB=1,NL
+            L=LIST(IB)
+            IF(RNEW(J,L)) THEN
+              IF(.NOT.PF_USED(J,L)) THEN
+                PF_USED(J,L)=.TRUE.
+                PF_RHO(J,L)=SRHO(J,L)
+                PF_TH(J,L)=STH(J,L)
+                PF_PH(J,L)=SPH(J,L)
+                PF_JT(J,L)=ATY(L)
+              ENDIF
+              IF(PF_NO.EQ.1) THEN
+                DO MU=-1,1
+                  LAMJ=LBD(MU,0)
+                  DO IROW=1,NR
+                    PF_Q(IROW,MU,J,L,0)=PF_Q(IROW,MU,J,L,0)+
+     &SNEW(IROW,LAMJ,J,L)
+                  ENDDO
+                ENDDO
+              ELSE
+                DO LAMJ=1,NLAM
+                  DO IROW=1,NR
+                    PF_Q(IROW,LAMJ,J,L,0)=PF_Q(IROW,LAMJ,J,L,0)+
+     &SNEW(IROW,LAMJ,J,L)
+                  ENDDO
+                ENDDO
+              ENDIF
+            ENDIF
+          ENDDO
+        ENDDO
+C$OMP END DO
+        DEALLOCATE(WT,T2,FIN,FOUT)
+        IF(ALLOCATED(S2)) DEALLOCATE(S2)
+C$OMP END PARALLEL
+C  Swap the state arrays (no copy)
+        CALL MOVE_ALLOC(SOLD,STMP)
+        CALL MOVE_ALLOC(SNEW,SOLD)
+        CALL MOVE_ALLOC(STMP,SNEW)
+        REACH=RNEW
+        CNT=CNEW
+      ENDDO
+      CALL SYSTEM_CLOCK(TC4)
+      PRINT '(A,4F9.4)','EDGEDP: seconds geom,bond factors,S1,recur ',
+     &DBLE(TC1-TC0)/TCR,DBLE(TC2-TC1)/TCR,DBLE(TC3-TC2)/TCR,
+     &DBLE(TC4-TC3)/TCR
+      PF_EDGEDP=.TRUE.
+      DONE=.TRUE.
+      PRINT '(A,I5,A,I3,A,I2,A,I3)','EDGEDP: ON (factorised), atoms ',
+     &NL,' NDIF ',NDIF,' NO ',PF_NO,' NLAM ',NLAM
+      DEALLOCATE(LIST,ATY,SX,SY,SZ,SR,STH,SPH,SRHO,SOLD,SNEW,DK)
+      DEALLOCATE(REACH,RNEW,CNT,CNEW,RJ,CJ,R1A)
+      DEALLOCATE(IDI,IDO,REPI,REPO)
+      IF(ALLOCATED(FINU)) DEALLOCATE(FINU)
+      IF(ALLOCATED(FOUTU)) DEALLOCATE(FOUTU)
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_UNIQ(NA,NL,LIST,KLM,KRA,SX,SY,SZ,MODE,ID,NU,REP)
+C  Distinct bonds of the factorised recursion.  For every ordered pair
+C  (a,b) of listed atoms, a/=b, the key is the bond vector (SX,SY,SZ)(a,b)
+C  rounded to 1E-4, lmax KLM and RA order KRA: MODE=1 (incoming bond
+C  a->b of middle atom b): KLM(b),KRA(b); MODE=2 (outgoing bond a->b of
+C  middle atom a): KLM(a),KRA(b).  ID(a,b) = number of the distinct bond, NU = how
+C  many, REP(:,u) = one pair (a,b) of bond u.  Open-addressing hash table.
+      IMPLICIT NONE
+      INTEGER NA,NL,LIST(NA),KLM(NA),KRA(NA),MODE,ID(NA,NA),NU
+      INTEGER REP(2,NL*NL)
+      REAL SX(NA,NA),SY(NA,NA),SZ(NA,NA)
+      INTEGER, ALLOCATABLE, DIMENSION(:,:) :: KEY
+      INTEGER, ALLOCATABLE, DIMENSION(:) :: VAL
+      INTEGER*8 TS,H
+      INTEGER IA,IB,A,B,KX,KY,KZ,T1,T2
+      TS=1
+      DO WHILE(TS.LT.2_8*INT(NL,8)*INT(NL,8))
+        TS=TS*2
+      ENDDO
+      ALLOCATE(KEY(5,0:TS-1),VAL(0:TS-1))
+      VAL=0
+      ID=0
+      NU=0
+      DO IA=1,NL
+        A=LIST(IA)
+        DO IB=1,NL
+          B=LIST(IB)
+          IF(A.EQ.B) CYCLE
+          KX=NINT(SX(A,B)*1.E4)
+          KY=NINT(SY(A,B)*1.E4)
+          KZ=NINT(SZ(A,B)*1.E4)
+          IF(MODE.EQ.1) THEN
+            T1=KLM(B)
+            T2=KRA(B)
+          ELSE
+            T1=KLM(A)
+            T2=KRA(B)
+          ENDIF
+          H=MODULO(INT(KX,8)*73856093_8+INT(KY,8)*19349663_8+
+     &INT(KZ,8)*83492791_8+INT(T1,8)*1000003_8+INT(T2,8)*7919_8,TS)
+          DO
+            IF(VAL(H).EQ.0) THEN
+              NU=NU+1
+              VAL(H)=NU
+              KEY(1,H)=KX
+              KEY(2,H)=KY
+              KEY(3,H)=KZ
+              KEY(4,H)=T1
+              KEY(5,H)=T2
+              REP(1,NU)=A
+              REP(2,NU)=B
+              ID(A,B)=NU
+              EXIT
+            ELSEIF(KEY(1,H).EQ.KX.AND.KEY(2,H).EQ.KY.AND.KEY(3,H).EQ.KZ
+     &.AND.KEY(4,H).EQ.T1.AND.KEY(5,H).EQ.T2) THEN
+              ID(A,B)=VAL(H)
+              EXIT
+            ENDIF
+            H=MODULO(H+1_8,TS)
+          ENDDO
+        ENDDO
+      ENDDO
+      DEALLOCATE(KEY,VAL)
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_SLABS(J,JT,LMJ,JE,NA,NL,NLAM,KM,LIST,ATY,STH,
+     &SPH,SRHO,SR,DKJ,FIN,FOUT)
+C  Bond factors of one middle atom J, rebuilt (factorised recursion
+C  without stored factors): FIN(lam,i,k) for i->J, FOUT(k,lam,l) for J->l.
+      USE RA_MOD
+      IMPLICIT NONE
+      INTEGER J,JT,LMJ,JE,NA,NL,NLAM,KM,LIST(NA),ATY(NA)
+      REAL STH(NA,NA),SPH(NA,NA),SR(NA,NA)
+      COMPLEX SRHO(NA,NA),DKJ(KM),FIN(NLAM,NA,KM),FOUT(KM,NLAM,NA)
+      COMPLEX FB(NLAM,KM)
+      INTEGER IA,I,K
+      FIN=(0.,0.)
+      FOUT=(0.,0.)
+      DO IA=1,NL
+        I=LIST(IA)
+        IF(I.NE.J) THEN
+          CALL EDGEDP_BOND(1,STH(I,J),SPH(I,J),SRHO(I,J),SR(I,J),LMJ,
+     &N_RA(JT),NLAM,KM,FB)
+          DO K=1,KM
+            FIN(:,I,K)=FB(:,K)
+          ENDDO
+          CALL EDGEDP_BOND(2,STH(J,I),SPH(J,I),SRHO(J,I),SR(J,I),LMJ,
+     &N_RA(ATY(I)),NLAM,KM,FB)
+          DO K=1,KM
+            FOUT(K,:,I)=FB(:,K)*DKJ(K)
+          ENDDO
+        ENDIF
+      ENDDO
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_STEPJ(NR,NLAM,KM,NA,NL,LIST,J,SJ,IDIJ,FINU,NUI,
+     &IDO,FOUTU,NUO,DKJ,WTT,SNEW)
+C  One step of the factorised recursion for the middle atom J, read
+C  directly from the distinct-bond factors (no gathered slabs):
+C     WTT(k,r) = D(k) sum_(i/=J) sum_lam S(r,lam,i,J) FINU(k,lam,IDI(i,J))
+C     SNEW(r,lam,J,l) = sum_k WTT(k,r) FOUTU(k,lam,IDO(J,l))
+C  Zero entries of S are skipped (at order 2 only the edges from the
+C  emitter are non-zero).
+      IMPLICIT NONE
+      INTEGER NR,NLAM,KM,NA,NL,LIST(NA),J,NUI,NUO,IDIJ(NA),IDO(NA,NA)
+      COMPLEX SJ(NR,NLAM,NA),FINU(KM,NLAM,NUI),FOUTU(KM,NLAM,NUO)
+      COMPLEX DKJ(KM),WTT(KM,NR),SNEW(NR,NLAM,NA,NA),C
+      INTEGER IA,I,L,LAM,R,U,K
+      WTT=(0.,0.)
+      DO IA=1,NL
+        I=LIST(IA)
+        IF(I.EQ.J) CYCLE
+        U=IDIJ(I)
+        DO LAM=1,NLAM
+          DO R=1,NR
+            C=SJ(R,LAM,I)
+            IF(C.EQ.(0.,0.)) CYCLE
+            DO K=1,KM
+              WTT(K,R)=WTT(K,R)+C*FINU(K,LAM,U)
+            ENDDO
+          ENDDO
+        ENDDO
+      ENDDO
+      DO R=1,NR
+        DO K=1,KM
+          WTT(K,R)=WTT(K,R)*DKJ(K)
+        ENDDO
+      ENDDO
+      DO IA=1,NL
+        L=LIST(IA)
+        IF(L.EQ.J) CYCLE
+        U=IDO(J,L)
+        DO LAM=1,NLAM
+          DO R=1,NR
+            C=(0.,0.)
+            DO K=1,KM
+              C=C+WTT(K,R)*FOUTU(K,LAM,U)
+            ENDDO
+            SNEW(R,LAM,J,L)=C
+          ENDDO
+        ENDDO
+      ENDDO
       RETURN
       END

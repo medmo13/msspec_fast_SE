@@ -58,8 +58,8 @@ C
       USE OMP_LIB
 C
       INTEGER NAT,NPATHP_,I_REN_,I_CP_,NO_,IJ_,NPROT_,NTHREAD
-      INTEGER LF,JT,NR,TREAD
-      CHARACTER*8 SETTING
+      INTEGER LF,JT,NR,TREAD,NSLOT,ENVL,ENVST
+      CHARACTER*8 SETTING,ENVS
       INTEGER SLEN,SSTAT
       CHARACTER*64 PF_MSG
 C
@@ -117,7 +117,14 @@ C  code below is general in NO; 8 is the MsSpec limit of RA_cutoff).
       PF_NROW=NR
       PF_NAT=NAT
       NTHREAD = OMP_GET_MAX_THREADS()
-      PF_NTHREADS = NTHREAD
+C  With the edge recursion only slot 0 of PF_Q is written: one slot
+C  (PATHFAST_GROW restores one per thread if path enumeration runs).
+      NSLOT = NTHREAD
+      CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP',ENVS,ENVL,ENVST)
+      IF(ENVST.EQ.0.AND.ENVL.GE.1) THEN
+        IF(ENVS(1:1).EQ.'1') NSLOT = 1
+      ENDIF
+      PF_NTHREADS = NSLOT
       IF(ALLOCATED(PF_Q)) DEALLOCATE(PF_Q)
       IF(ALLOCATED(PF_R1)) DEALLOCATE(PF_R1)
       IF(ALLOCATED(PF_RHO)) DEALLOCATE(PF_RHO)
@@ -129,10 +136,10 @@ C  code below is general in NO; 8 is the MsSpec limit of RA_cutoff).
       PF_NO=NO_
       PF_NLAM=(NO_+1)*(NO_+2)/2
       IF(NO_.EQ.1) THEN
-        ALLOCATE(PF_Q(NR,-1:1,NAT,NAT,0:NTHREAD-1))
+        ALLOCATE(PF_Q(NR,-1:1,NAT,NAT,0:NSLOT-1))
         ALLOCATE(PF_R1(NR,-1:1,0:NTHREAD-1))
       ELSE
-        ALLOCATE(PF_Q(NR,1:PF_NLAM,NAT,NAT,0:NTHREAD-1))
+        ALLOCATE(PF_Q(NR,1:PF_NLAM,NAT,NAT,0:NSLOT-1))
         ALLOCATE(PF_R1(NR,1:PF_NLAM,0:NTHREAD-1))
       ENDIF
       ALLOCATE(PF_FIRST_T(0:NTHREAD-1))
@@ -149,7 +156,7 @@ C  code below is general in NO; 8 is the MsSpec limit of RA_cutoff).
       PF_MSG='PATHFAST regrouping: ON'
       PRINT '(A,I3,A,I3,A,I3,A,I4,A,F10.2,A)','PATHFAST buffers: NO=',
      &NO_,' NLAM=',PF_NLAM,' NROW=',NR,' atoms=',NAT,' PF_Q MB total ',
-     &8.*FLOAT(NR)*FLOAT(PF_NLAM)*FLOAT(NAT)*FLOAT(NAT)*FLOAT(NTHREAD)
+     &8.*FLOAT(NR)*FLOAT(PF_NLAM)*FLOAT(NAT)*FLOAT(NAT)*FLOAT(NSLOT)
      &/1.E6,' '
       GOTO 999
 C
@@ -546,11 +553,12 @@ C
       USE TRANS_MOD
       USE VARIA_MOD
       USE PATHFAST_MOD
+      USE DJCACHE_MOD
       USE OMP_LIB
 C
       COMPLEX TAU(LINMAX,LINFMAX,NATCLU_M)
       INTEGER JE
-      INTEGER IT,TMAX
+      INTEGER IT,TMAX,NTF
 C
       REAL RLMIJ(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
       COMPLEX HLMIJ(0:NO_ST_M,0:NL_M-1)
@@ -561,6 +569,15 @@ C
       IF(.NOT.PF_ON) RETURN
       ONEC=(1.,0.)
       TMAX=PF_NTHREADS-1
+C  Parallel over the last atom JAT (as PATHFAST_FLUSH_G)
+      NTF=OMP_GET_MAX_THREADS()
+      IF(DJCACHE_ON.EQ.1) THEN
+        IF(ALLOCATED(DJCACHE_HIT)) NTF=MIN(NTF,SIZE(DJCACHE_HIT))
+      ENDIF
+C$OMP PARALLEL DO NUM_THREADS(NTF) DEFAULT(SHARED) SCHEDULE(DYNAMIC)
+C$OMP& PRIVATE(JAT,KAT,JTYP,LMJ,RHOIJ,THIJ,PHIIJ,EXP_J,EJ,MJ,RLMIJ)
+C$OMP& PRIVATE(HLMIJ,LF,ILF,MFS,IROW,INDF,LJ,ILJ,TLJ,MUJM,MJS,SUMQ)
+C$OMP& PRIVATE(MUJ,IT)
       DO JAT=1,PF_NAT
         DO KAT=1,PF_NAT
           IF(PF_USED(KAT,JAT)) THEN
@@ -607,8 +624,30 @@ C
           ENDIF
         ENDDO
       ENDDO
+C$OMP END PARALLEL DO
       PF_ON=.FALSE.
 C
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE PATHFAST_GROW()
+C  One PF_Q slot per thread (path enumeration after an edge recursion
+C  that did not run); slot 0 is kept.
+      USE PATHFAST_MOD
+      USE OMP_LIB
+      COMPLEX, ALLOCATABLE, DIMENSION(:,:,:,:,:) :: QN
+      INTEGER NT
+      IF(.NOT.ALLOCATED(PF_Q)) RETURN
+      NT=OMP_GET_MAX_THREADS()
+      IF(PF_NTHREADS.GE.NT) RETURN
+      ALLOCATE(QN(SIZE(PF_Q,1),LBOUND(PF_Q,2):UBOUND(PF_Q,2),
+     &SIZE(PF_Q,3),SIZE(PF_Q,4),0:NT-1))
+      QN=(0.,0.)
+      QN(:,:,:,:,0)=PF_Q(:,:,:,:,0)
+      CALL MOVE_ALLOC(QN,PF_Q)
+      PF_NTHREADS=NT
       RETURN
       END
 C
@@ -645,11 +684,12 @@ C
       USE TRANS_MOD
       USE VARIA_MOD
       USE PATHFAST_MOD
+      USE DJCACHE_MOD
       USE OMP_LIB
 C
       COMPLEX TAU(LINMAX,LINFMAX,NATCLU_M)
       INTEGER JE
-      INTEGER IT,TMAX
+      INTEGER IT,TMAX,NTF
       INTEGER NUJ,MUJ2,NUJMX,MUJMX,LAMJ,LAM1
       COMPLEX, ALLOCATABLE, DIMENSION(:,:) :: QS
       COMPLEX SUMN
@@ -664,7 +704,18 @@ C
       ONEC=(1.,0.)
       TMAX=PF_NTHREADS-1
       IF(PF_NO.GT.1) THEN
+C  Parallel over the last atom JAT (each thread writes its own
+C  TAU(:,:,JAT)); at most as many threads as the DJMN2 cache has slots.
+        NTF=OMP_GET_MAX_THREADS()
+        IF(DJCACHE_ON.EQ.1) THEN
+          IF(ALLOCATED(DJCACHE_HIT)) NTF=MIN(NTF,SIZE(DJCACHE_HIT))
+        ENDIF
+C$OMP PARALLEL NUM_THREADS(NTF) DEFAULT(SHARED)
+C$OMP& PRIVATE(JAT,KAT,JTYP,LMJ,RHOIJ,THIJ,PHIIJ,EXP_J,EJ,MJ,RLMIJ)
+C$OMP& PRIVATE(HLMIJ,LAMJ,IROW,IT,LF,ILF,MFS,INDF,LJ,ILJ,TLJ,NUJMX)
+C$OMP& PRIVATE(MJS,SUMQ,NUJ,MUJMX,SUMN,MUJ2,QS)
         ALLOCATE(QS(PF_NROW,PF_NLAM))
+C$OMP DO SCHEDULE(DYNAMIC)
         DO JAT=1,PF_NAT
           DO KAT=1,PF_NAT
             IF(PF_USED(KAT,JAT)) THEN
@@ -726,7 +777,9 @@ C  sum over the thread buffers once per last segment
             ENDIF
           ENDDO
         ENDDO
+C$OMP END DO
         DEALLOCATE(QS)
+C$OMP END PARALLEL
         PF_ON=.FALSE.
         RETURN
       ENDIF

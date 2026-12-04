@@ -98,6 +98,7 @@ C  the GOTO-12 no-op (cleanup block is inert at entry depth).
 C  Edge-state DP: fills PF_Q for all orders >= 2 (OpenMP over j)
       CALL EDGEDP_CHECK(ND,EDGEOK)
       IF(EDGEOK) CALL EDGEDP_RUN(IATL,JE,ZSURF,NTOMP)
+      IF(.NOT.PF_EDGEDP) CALL PATHFAST_GROW()
       CALL OMP_SE_PROF_INIT(NPAIR,NTOMP)
 !$omp parallel num_threads(NTOMP)
       CALL OMP_SE_THREAD_INIT(OMP_GET_THREAD_NUM())
