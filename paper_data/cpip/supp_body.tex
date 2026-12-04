@@ -7,10 +7,10 @@
 \toprule
 method & settings\\
 \midrule
-edge DP, 1 thread & \code{MSSPEC\_EDGEDP=1}, \code{OMP\_NUM\_THREADS=1}\\
-edge DP, 8 threads & \code{MSSPEC\_EDGEDP=1}, \code{OMP\_NUM\_THREADS=8}\\
-vanilla path by path & MsSpec path enumeration, \code{OMP\_NUM\_THREADS=1}\\
-parallel path by path & \code{MSSPEC\_PATHFAST=0}, \code{OMP\_NUM\_THREADS=8}\\
+edge recursion, 1 thread & \code{MSSPEC\_EDGEDP=1}, \code{OMP\_NUM\_THREADS=1}\\
+edge recursion, 8 threads & \code{MSSPEC\_EDGEDP=1}, \code{OMP\_NUM\_THREADS=8}\\
+serial path enumeration & MsSpec path enumeration, \code{OMP\_NUM\_THREADS=1}\\
+parallel path enumeration & \code{MSSPEC\_PATHFAST=0}, \code{OMP\_NUM\_THREADS=8}\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -40,11 +40,11 @@ The full triple table holds $N^3$ matrices of $\NL\times\NL$ single-precision co
 
 
 \section{Precision of the table}\label{sec:prec}
-The triple table and the edge states are stored in single precision. To test whether this limits the agreement with the path enumeration we ran the aluminium clusters of 3 and 4 planes at scattering orders 3 to 5 with a reference in which the enumeration, the table and the states are all in double precision, and compared with it (i) the single-precision enumeration, (ii) the single-precision recursion and (iii) a recursion with double-precision states and table. Table~\ref{tab:prec} gives the largest difference over the polar scan divided by the peak. The three differences are equal in all five cases, between $5\times10^{-6}$ and $7\times10^{-6}$ of the peak, which is the rounding of the intensity in the output (six significant digits). The recursion therefore reaches the agreement that the output format allows, and double precision would not improve it.
+The triple table and the edge states are stored in single precision. To test whether this limits the agreement with the path enumeration we ran the aluminium clusters of 3 planes at scattering orders 3, 4 and 5 and of 4 planes at orders 3 and 4 (default Rehr--Albers order, one thread) with a reference in which the enumeration, the table and the states are all in double precision, and compared with it (i) the single-precision enumeration, (ii) the single-precision recursion and (iii) a recursion with double-precision states and table. Table~\ref{tab:prec} gives the largest difference over the polar scan divided by the peak. The three differences are equal in all five cases, between $5\times10^{-6}$ and $7\times10^{-6}$ of the peak, which is the rounding of the intensity in the output (six significant digits). The recursion therefore reaches the agreement that the output format allows, and double precision would not improve it.
 
 \begin{table}[h]
 \centering\small
-\caption{\label{tab:prec}Largest difference to a double-precision enumeration over the polar scan, divided by the peak of the reference, for aluminium clusters of 3 (p3) and 4 (p4) planes and scattering order 3 to 5 (o3 to o5).}
+\caption{\label{tab:prec}Largest difference to a double-precision enumeration over the polar scan, divided by the peak of the reference, for aluminium clusters of 3 (p3) and 4 (p4) planes and scattering orders 3 to 5 (o3 to o5); the variants are the patches in the folder \code{precision} of the repository.}
 \input{tab_prec.tex}
 \end{table}
 
@@ -62,7 +62,7 @@ EDAC was compiled from its published source with \code{g++ -O3 -march=native -ff
 \clearpage
 \section{Reproduction}\label{sec:repro}
 \begin{table}[h]
-\centering\small
+\centering\ifarxiv\footnotesize\else\small\fi
 \caption{\label{tab:repro}Scripts, inputs and outputs. The campaign scripts are in \code{benchmark/} and the paper scripts and data in \code{paper\_data/} of the repository \url{https://github.com/medmo13/msspec_fast_SE}.}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
 \toprule
@@ -70,7 +70,7 @@ script & input & output\\
 \midrule
 \code{scripts/fig\_scheme.py} & MsSpec cluster builder & Fig.~\Mref{fig:scheme} (PDF, PNG, CSV)\\
 \code{benchmark/speed.py} & cluster, truncation-order and scattering-order lists & \code{full\_records.jsonl} (one line per run; eight-thread methods)\\
-\code{benchmark/fair.py}, \code{benchmark/merge\_fair.py} & \code{full\_records.jsonl} & \code{fair\_records.jsonl} (edge DP and vanilla, one thread, all scattering orders), merged into the record files\\
+\code{benchmark/fair.py}, \code{benchmark/merge\_fair.py} & \code{full\_records.jsonl} & \code{fair\_records.jsonl} (edge recursion and serial enumeration, one thread, all scattering orders), merged into the record files\\
 \code{benchmark/timeout\_runs.py} & \code{full\_records.jsonl} & \code{timeout\_records.jsonl} (runs with the \limitS~s limit)\\
 \code{benchmark/speed\_lazy.py} & cluster and truncation-order lists, scattering order 2 & \code{order2\_records.jsonl} (pass at scattering order 2)\\
 \code{benchmark/speed\_an.py} & \code{full\_records.jsonl} or \code{order2\_records.jsonl}, scan files & \code{full\_summary.csv}, \code{order2\_summary.csv} (one row per case)\\
@@ -82,7 +82,9 @@ script & input & output\\
 \code{scripts/scans.py} & \code{data/scans/*.npy} (polar scans of the first repetition) & Fig.~\Mref{fig:theta} (PDF, PNG, CSV)\\
 \code{benchmark/run\_stereo.py}, \code{benchmark/stereo\_full.sh} & cluster, truncation and scattering order & \code{stereo.npz} per run (one run per method, not timed)\\
 \code{scripts/stereo.py} & \code{data/stereo/*.npz} & Fig.~\Mref{fig:stereo} (PDF, PNG, CSV)\\
-\code{physics/campaign.sh}, \code{physics/run\_eig.py}, \code{physics/edac\_timing.py} & cluster lists, EDAC executable & \code{data/phys/*.npz}, \code{data/phys/edac\_timing.jsonl}\\
+\code{physics/campaign.sh}, \code{run\_eig.py}, \code{edac\_timing.py} & cluster lists, EDAC executable & \code{data/phys/*.npz}, \code{data/phys/edac\_timing.jsonl}\\
+\code{precision/run\_all.sh}, \code{analyze.py} & \code{precision/*.patch} & \code{precision/summary.csv}\\
+\code{scripts/make\_prec\_table.py} & \code{data/phys/\allowbreak precision\_summary.csv} & Table~\ref{tab:prec}\\
 \code{scripts/make\_phys.py} & \code{data/phys/*} & Figs.~\Mref{fig:conv} and \Mref{fig:edac}, \code{numbers\_phys.tex}\\
 \bottomrule
 \end{tabular}

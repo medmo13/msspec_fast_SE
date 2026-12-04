@@ -23,7 +23,7 @@ def put(k, v): M[k] = v
 def g(v, d=2): return f'{v:.{d}f}'
 def sci(v): m, e = f'{v:.1e}'.split('e'); return f'{m}\\times10^{{{int(e)}}}'
 MAT = {'Al_fcc': 'Al', 'Cu_fcc': 'Cu', 'Ni_fcc': 'Ni', 'Fe_bcc': 'Fe'}
-def case(r): return f"{MAT[r['mat']]}, {r['natoms']}~atoms, RA~{r['RA']}, order~{r['order']}"
+def case(r): return f"{MAT[r['mat']]}, {r['natoms']}~atoms, $\\nu$={r['RA']}, order~{r['order']}"
 
 runs = [r for r in REC if not r.get('warmup') and not r.get('skipped')]
 put('nCases', len(R)); put('nRuns', len(runs)); put('nFail', sum(not r['ok'] for r in runs))

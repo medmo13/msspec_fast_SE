@@ -75,7 +75,7 @@ fig.text(0.40, 0.06, r'$\mathbf{S}_{n+1}(j,l)=\sum_{i\neq j}\;\mathbf{F}(i,j,l)\
 orders = np.arange(2, 7)
 van = [sum((m - 1)*(N - 1)**m for m in range(2, n + 1)) for n in orders]
 dp = [(N - 1)**2 + (n - 2)*N*(N - 1)**2 for n in orders]
-axC.semilogy(orders, van, 'ks-', ms=4, lw=1.4, label='path by path')
+axC.semilogy(orders, van, 'ks-', ms=4, lw=1.4, label='path enumeration')
 axC.semilogy(orders, dp, 'o--', color=BLUE, ms=4, lw=1.4, label='edge recursion')
 axC.set_xticks(orders); axC.set_xlabel('scattering order $n$')
 axC.set_ylabel(r'applications of $\mathbf{F}$'); axC.legend(frameon=False, fontsize=7, loc='upper left')

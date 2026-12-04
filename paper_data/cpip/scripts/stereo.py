@@ -10,7 +10,7 @@ REPO = H.parent if (H.parent/'code').is_dir() else None   # inside the release r
 WORK = REPO/'work' if REPO else ROOT/'review/work'; CODE = REPO/'code/src' if REPO else ROOT/'edgedp_omp/src'
 RUNS = WORK/'promise/runs'
 pre = sys.argv[1]; CASES = [tuple(c.split(':')) for c in sys.argv[2].split(',')]
-METH = [('van1', 'vanilla\npath by path'), ('par8', 'parallel\npath by path'), ('dp1', 'edge DP')]
+METH = [('van1', 'serial\npath enumeration'), ('par8', 'parallel\npath enumeration'), ('dp1', 'edge recursion')]
 NAT, RAW = {}, {}
 
 def load(m, p, ra, o, k):
@@ -37,8 +37,8 @@ for r, (m, p, ra, o) in enumerate(CASES):
     dmax = max(np.abs(G[k][2]-ref).max() for k in ('dp1', 'par8'))/vmax   # one scale for both diff panels
     PHI, R = np.meshgrid(np.radians(up), np.tan(np.radians(ut/2)))
     panels = [(k, G[k][2], 'gray', vmin, vmax, lab) for k, lab in METH] + \
-             [(k+'d', np.abs(G[k][2]-ref)/vmax*1e6, 'magma', 0, dmax*1e6, f'|{"DP" if k=="dp1" else "parallel"} $-$ vanilla|\n/ max [$10^{{-6}}$]')
-              for k, lab in [('dp1', 'edge DP'), ('par8', 'parallel')]]
+             [(k+'d', np.abs(G[k][2]-ref)/vmax*1e6, 'magma', 0, dmax*1e6, f'|{"recursion" if k=="dp1" else "parallel"} $-$ serial|\n/ max [$10^{{-6}}$]')
+              for k, lab in [('dp1', 'edge recursion'), ('par8', 'parallel')]]
     for c, (k, Z, cm, lo, hi, title) in enumerate(panels):
         ax = fig.add_subplot(nr, 5, 5*r + c + 1, projection='polar')
         im = ax.pcolormesh(PHI, R, Z, shading='gouraud', cmap=cm, vmin=lo, vmax=hi, rasterized=True)
@@ -49,7 +49,7 @@ for r, (m, p, ra, o) in enumerate(CASES):
         cb = fig.colorbar(im, ax=ax, shrink=0.75, pad=0.12); cb.ax.tick_params(labelsize=5.5)
         if r == 0: ax.set_title(title, fontsize=7, pad=9)
         if c == 0:
-            ax.text(-0.3, 0.5, f"({'abcd'[r]}) {m.split('_')[0]}, RA {ra}\norder {o}", transform=ax.transAxes,
+            ax.text(-0.3, 0.5, f"({'abcd'[r]}) {m.split('_')[0]}, $\\nu$={ra}\norder {o}", transform=ax.transAxes,
                     rotation=90, va='center', ha='center', fontsize=7)
     th0, ph0, c0 = RAW[(m, p, ra, o, 'van1')]
     for k, _ in METH[1:]:   # differences on the computed points, no interpolation

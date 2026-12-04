@@ -14,6 +14,7 @@ for e in ES:
     f = out/f'calc_{e:g}'; shutil.rmtree(f, ignore_errors=True); t0 = time.time()
     calc = MSSPEC(spectroscopy='EIG', algorithm='power', folder=str(f))
     calc.tmatrix_parameters.set_parameter('lmax_mode', 'imposed'); calc.tmatrix_parameters.set_parameter('lmaxt', int(os.environ.get('LMAXT', 12)))
+    calc.phagen_parameters.set_parameter('edge', 'l2')   # same core level (2p) and final-state potential as the PED runs
     calc.set_atoms(cl)
     d = calc.get_eigen_values(kinetic_energy=e); ds = d['Eigen values calculation [0]']
     en, rho = np.array(ds['energy'][:]), np.array(ds['spectral_radius'][:])

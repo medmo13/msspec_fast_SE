@@ -34,6 +34,9 @@ tx = (f"The times are medians of three runs of the whole process. The time of Ms
       f"and for {AT[6]} atoms at order 10 it needs {med['dp_nu3', 6, 10]:.0f}\\,s against {med['edac', 6, 10]:.0f}\\,s for EDAC. "
       f"For this cluster at $\\nu=3$ the table needs {rss_ns:.1f}\\,GB; with the default budget it is streamed and the time at order 10 is {strm[10]:.0f}\\,s instead, so that the streaming costs a factor of {strm[4]/med['dp_nu3', 6, 4]:.1f} to {strm[10]/med['dp_nu3', 6, 10]:.1f}. The values in Fig.~\\ref{{fig:edac}} for this cluster are those with the table in memory. "
       f"Both programs thus have a range in which they are faster, and the recursion is not a replacement for EDAC: its purpose in MsSpec is to give the series the same path rule and filter as the path enumeration at orders at which the enumeration cannot be run.")
+inc = lambda m: (med[m, 6, 10]-med[m, 6, 4])/6
+tx += (f" At {AT[6]} atoms the time increases by {inc('dp_nu1'):.2f}\\,s per scattering order for the recursion at $\\nu=1$, by {inc('dp_nu3'):.1f}\\,s at $\\nu=3$ and by {inc('edac'):.1f}\\,s for EDAC (orders 4 to 10). "
+       f"The speed of the recursion at $\\nu=1$ does not come with accuracy: Sec.~\\ref{{sec:conv}} shows that the series at $\\nu=1$ stays far from the full inversion.")
 N['physEdacText'] = tx
 N['physConcl'] = ("it shows that for compact copper clusters the series is limited by its convergence and not by its cost: the spectral radius of the kernel is above one for the larger cluster at all the energies tested, and the series then differs from the full inversion at every order")
 print('EDAC medians (s):'); [print(k, round(v, 2)) for k, v in sorted(med.items())]
