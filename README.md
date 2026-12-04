@@ -1,65 +1,44 @@
-# msspec_fast_SE
+# msspec_fast_SE (`factorised`)
 
-Edge-state dynamic programming for the multiple-scattering series expansion of MsSpec (photoelectron diffraction).
-The path sum of each scattering order is computed by a recursion over directed edges (pairs of consecutive atoms)
-in the Rehr–Albers separable representation, at a cost of order N³ N_λ² per scattering order instead of (N−1)ⁿ paths.
+Factorised edge recursion with distinct-bond deduplication for the multiple-scattering series expansion in MsSpec (photoelectron diffraction).
 
-## Contents
+Regrouping paths by their last directed bond in the Rehr--Albers separable representation reduces the $(N-1)^n$ path count to an order-by-order recursion, and factorising each three-atom scattering matrix through a safe fixed reference direction $\hat{\mathbf{u}}$ ($\mathbf{F}(i,j,l)=\mathbf{B}(j\to l)\mathbf{D}(j)\mathbf{A}(i\to j)$) eliminates the $O(N^3 N_\lambda^2)$ triple table and lowers the per-order cost to $O(N^2 N_K N_\lambda)$ with $N_K=(\ell_{\max}+1)^2$. In crystalline clusters, distinct bond vectors repeat linearly with $N$, so the bond factors $\mathbf{A}$ and $\mathbf{B}$ are computed and stored once per distinct bond vector.
 
-| folder | what it holds |
+## Repository layout
+
+| Path | Contents |
 |---|---|
-| `code/` | MsSpec (Python 3 + Fortran) with the edge recursion in `src/msspec/spec/fortran/phd_se_noso_nosp_nosym/edgedp.f` and the path regrouping in `pathfast.f` |
-| `baselines/` | the two path-by-path codes that the edge recursion is compared with: `vanilla/src` (MsSpec path enumeration, one thread, with the corrections to upstream listed below), `parallel/` (OpenMP overlay on `code/src`), and `make_trees.py`, which writes both source trees to `work/trees/` |
-| `benchmark/` | the speed campaign: `fair.py` and `merge_fair.py` (edge recursion and vanilla on one thread, in one series), `speed.py` (runner), `speed_an.py` (summary), `timeout_runs.py` (runs stopped after 120 s), `speed_lazy.py` (the pass at scattering order 2), `run_stereo.py` and `stereo_full.sh` (stereographic maps, one run per method, used for agreement only), `one.sh` (one timed process, `/usr/bin/time -v`), `run_se.py` (one calculation) |
-| `paper_data/data/` | results of all runs (`full_records.jsonl`, `full_summary*.csv`, `order2_records.jsonl`, `order2_summary.csv`, `all_records.jsonl`, `timeout_records.jsonl`, `ke.json`, `stream.json`), polar scans (`scans/*.npy`) and stereographic maps (`stereo/*.npz`) of the comparison figures |
-| `paper_data/scripts/` | scripts that write every number (`make_numbers.py`), figure (`figs.py`, `scans.py`, `stereo.py`) and table (`make_supp_table.py`) of the paper |
-| `paper_data/figures/` | the plotted values of every figure, as CSV |
+| `code/` | MsSpec (Python 3 + Fortran) with the factorised and triple-table edge-recursion solver in `code/src/msspec/spec/fortran/phd_se_noso_nosp_nosym/edgedp.f` and path regrouping in `pathfast.f` |
+| `baselines/` | Baseline path-by-path trees (`vanilla/src` for serial path enumeration, `parallel/` OpenMP overlay, and `make_trees.py` to materialise `work/trees/{vanilla,parallel}/src`) |
+| `examples/` | Reproducible Cu(001) 50-atom test run (`run_example.py`, `compare.py`, `reference/` outputs) comparing enumeration, factorised recursion, and full matrix inversion |
 
-## Use
+## Usage
 
-Build the series-expansion module (see `code/BUILD_SE.md`), then switch the edge recursion on with
+Build the Fortran extensions first (see `code/BUILD_SE.md`), then enable the factorised edge recursion in any standard MsSpec PED script:
 
 ```bash
-export MSSPEC_EDGEDP=1            # use the edge recursion when the checks pass (else the path enumeration runs)
-export MSSPEC_EDGEDP_MAXGB=1.5    # memory budget of the triple table; above it the table is streamed
+export PYTHONPATH=$PWD/code/src
+export MSSPEC_EDGEDP=1
+export MSSPEC_EDGEDP_FACT=1
 export OMP_NUM_THREADS=8
+export OPENBLAS_NUM_THREADS=1
 ```
 
-At scattering order 2 only the triples that start at the emitter are computed and no table is built
-(`MSSPEC_EDGEDP_LAZY2=0` switches this off). The triple table is kept after a calculation and used again by the next
-calculation in the same Python process when the cluster, energy, t-matrices and settings are the same
-(`MSSPEC_EDGEDP_CACHE=0` switches this off).
+Optional controls:
+- `MSSPEC_EDGEDP_MAXGB` (default `1.5`): memory budget in GB for storing distinct-bond factors (or the unfactorised triple table); if exceeded, factors are rebuilt per middle atom at each order instead of stored.
+- `MSSPEC_EDGEDP_STREAM=1`: force on-the-fly per-atom slab reconstruction without caching bond factors.
+- `MSSPEC_EDGEDP_FACT=0` (with `MSSPEC_EDGEDP=1`): select the unfactorised triple-table recursion.
 
-The edge recursion is used for the series-expansion PED module without spin–orbit, spin polarisation or symmetry,
-Rehr–Albers truncation order 1 to 8, scattering order ≥ 2, without the plane-wave and distance filters.
+The edge recursion applies inside `phd_se_noso_nosp_nosym` (PED without spin--orbit coupling, spin polarisation, or cluster point-group symmetry) for Rehr--Albers truncation orders $1 \le N_{\mathrm{RA}} \le 8$, scattering orders $\ge 2$, no path-level filters, and either rigid-lattice $T$-matrices or thermally averaged $T$-matrices (`averaged_tl`). Whenever an unsupported option is requested, MsSpec automatically falls back to path-by-path summation and prints the reason.
 
-## Baselines and how they were built
-
-`python baselines/make_trees.py` writes `work/trees/vanilla/src` and `work/trees/parallel/src`. All three codes are
-built the same way (`make pybinding NO_VENV=1 PYTHON=python`, gfortran): the path-search, matrix and summation routines
-with `-O3 -march=native -ffast-math` (and `-fopenmp` in the threaded codes), all other routines with `-O2 -ffast-math`,
-and the same phase-shift library. The vanilla tree is MsSpec (Python 3) with corrections to out-of-bounds array accesses in `polhan.f`, `facdif1.f`,
-`matdif.f` and `pathop.f`, to the forward-scattering filter in `matdif.f`, and to the output routines `calcio.py` and
-`plotfd.f`; `diff -r` between `baselines/vanilla/src` and the MsSpec release lists every change.
-
-## Comparison figures
-
-The polar-scan and stereographic comparisons of the three methods are rebuilt from the stored data with
+## Building baselines
 
 ```bash
-python paper_data/scripts/scans.py
-python paper_data/scripts/stereo.py stfull Al_fcc:3:1:6,Ni_fcc:4:1:4,Fe_bcc:5:3:4,Al_fcc:5:8:3
+python baselines/make_trees.py
 ```
 
-## Example and comparison with the full inversion and with EDAC
+This writes `work/trees/vanilla/src` and `work/trees/parallel/src` sharing the exact phase-shift library and compiler options (`options.mk`) of `code/src`; build each with `make pybinding NO_VENV=1 PYTHON=python` inside its `src/` ancestor makefile directory (`code/BUILD_SE.md`).
 
-`examples/` holds a complete test run (Cu(001), 50 atoms, Cu 2p at 297 eV): `run_example.py` runs the series by path enumeration and by
-the edge recursion and the full inversion, `compare.py` prints the agreement, and `reference/` has the outputs of the authors' runs
-(see `examples/README.md`). `benchmark/physics/` has the scripts of the convergence study (`run_conv.py`, `run_inv.py`, `run_eig.py`,
-`campaign.sh`) and of the comparison with EDAC (`mk_edac.py` writes the EDAC input from the MsSpec cluster, `edac_timing.py` times both
-programs; the EDAC source is not distributed here: get it from the authors of Phys. Rev. B 63, 075404 and compile it with
-`g++ -O3 -march=native -ffast-math -o edac edac.cpp -lm`). `paper_data/cpip/` has the data, scripts and source of the CPiP article.
+## License
 
-## Licence
-
-GPLv3, as MsSpec (`code/license.txt`).
+GPLv3 (as MsSpec, see `code/license.txt`).

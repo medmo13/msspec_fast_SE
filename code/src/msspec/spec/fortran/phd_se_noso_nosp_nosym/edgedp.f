@@ -1826,7 +1826,8 @@ C  G(p,q)=e^{-ipA} e^{-iqC} r(p,q), r as in EDGEDP_GROT
 C
 C=======================================================================
 C
-      SUBROUTINE EDGEDP_BOND(MODE,TH,PH,RHO,RR,LMJ,NOB,NLAM,KM,FB)
+      SUBROUTINE EDGEDP_BOND(MODE,TH,PH,RHO,RR,LMJ,NOB,NLAM,KM,
+     &THR,PHR,FB)
 C  Bond factor of the factorised recursion, for the bond with direction
 C  (TH,PH), RHO=k R, length RR; LMJ = lmax of the middle atom, NOB = RA
 C  order of the lambda index of this bond (type of the scatterer for an
@@ -1841,13 +1842,11 @@ C  k = l*l+l+m+1.  Entries outside the Rehr-Albers range are zero.
       USE LINLBD_MOD
       IMPLICIT NONE
       INTEGER MODE,LMJ,NOB,NLAM,KM
-      REAL TH,PH,RR
+      REAL TH,PH,RR,THR,PHR,WM
       COMPLEX RHO,FB(NLAM,KM)
       COMPLEX G(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
       COMPLEX H(0:NO_ST_M,0:NL_M-1),FSC,IC
-      REAL THR,PHR,WM
       INTEGER L,M,K,NU,MU,LAM,NH
-      DATA THR,PHR /1.2345,0.5678/
       IC=(0.,1.)
       FB=(0.,0.)
       NH=MIN(NOB,NO_ST_M,LMJ)
@@ -1938,7 +1937,7 @@ C
       COMPLEX IC,ONEC,ZEROC,OVK,COEF1,CFM,EXP_F,RHO01L,COMPL1
       COMPLEX HLM01(0:NO_ST_M,0:NL_M-1)
       REAL RLM01(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
-      REAL CTROIS1,PHIJK,TH01L,PHI01L,WM
+      REAL CTROIS1,PHIJK,TH01L,PHI01L,WM,THR,PHR,CMAX
       CHARACTER*8 STRENV
       INTEGER STRLEN,STRSTAT
 C
@@ -2031,6 +2030,7 @@ C
           ENDIF
         ENDDO
       ENDDO
+      CALL EDGEDP_REFDIR(NA,NL,LIST,SX,SY,SZ,SR,THR,PHR,CMAX)
 C  Middle-atom factor D(k,type) = (2l+1) t_l / k (-1)^m is in OUT; here
 C  only (2l+1) t_l / k, per type
       ALLOCATE(DK(KM,N_PROT))
@@ -2076,6 +2076,8 @@ C
      &' pairs ',NL*(NL-1),' distinct bonds in/out ',NUI,NUO,
      &' bond factors ',TRIM(MERGE('stored  ','rebuilt ',STORE)),' (',
      &BTAB/1.D6,' MB if stored) BLAS',USEBLAS,' DIRECT',DIRECT
+      PRINT '(A,2F8.4,A,F8.5)','EDGEDP: refdir th,ph ',THR,PHR,
+     &' max|u.r| ',CMAX
       CALL SYSTEM_CLOCK(TC1)
 C
 C  Bond factors, stored once per distinct bond: FINU(k,lam,u), FOUTU(k,lam,u)
@@ -2092,7 +2094,7 @@ C$OMP DO SCHEDULE(DYNAMIC)
           JT=ATY(J)
           LMJ=LMAX(JT,JE)
           CALL EDGEDP_BOND(1,STH(I,J),SPH(I,J),SRHO(I,J),SR(I,J),LMJ,
-     &N_RA(JT),NLAM,KM,FIN(:,:,1))
+     &N_RA(JT),NLAM,KM,THR,PHR,FIN(:,:,1))
           FINU(:,:,IU)=TRANSPOSE(FIN(:,:,1))
         ENDDO
 C$OMP END DO
@@ -2103,7 +2105,7 @@ C$OMP DO SCHEDULE(DYNAMIC)
           JT=ATY(J)
           LMJ=LMAX(JT,JE)
           CALL EDGEDP_BOND(2,STH(J,L),SPH(J,L),SRHO(J,L),SR(J,L),LMJ,
-     &N_RA(ATY(L)),NLAM,KM,FIN(:,:,1))
+     &N_RA(ATY(L)),NLAM,KM,THR,PHR,FIN(:,:,1))
           DO K=1,KM
             FOUTU(K,:,IU)=FIN(:,K,1)
           ENDDO
@@ -2252,7 +2254,7 @@ C  Gather the slabs of J from the distinct-bond factors
               ENDDO
             ELSE
               CALL EDGEDP_SLABS(J,JT,LMJ,JE,NA,NL,NLAM,KM,LIST,ATY,STH,SPH,
-     &SRHO,SR,DK(:,JT),FIN,FOUT)
+     &SRHO,SR,DK(:,JT),THR,PHR,FIN,FOUT)
             ENDIF
             IF(.NOT.(STORE.AND.KORD.EQ.2)) THEN
               IF(USEBLAS) THEN
@@ -2418,13 +2420,13 @@ C
 C=======================================================================
 C
       SUBROUTINE EDGEDP_SLABS(J,JT,LMJ,JE,NA,NL,NLAM,KM,LIST,ATY,STH,
-     &SPH,SRHO,SR,DKJ,FIN,FOUT)
+     &SPH,SRHO,SR,DKJ,THR,PHR,FIN,FOUT)
 C  Bond factors of one middle atom J, rebuilt (factorised recursion
 C  without stored factors): FIN(lam,i,k) for i->J, FOUT(k,lam,l) for J->l.
       USE RA_MOD
       IMPLICIT NONE
       INTEGER J,JT,LMJ,JE,NA,NL,NLAM,KM,LIST(NA),ATY(NA)
-      REAL STH(NA,NA),SPH(NA,NA),SR(NA,NA)
+      REAL STH(NA,NA),SPH(NA,NA),SR(NA,NA),THR,PHR
       COMPLEX SRHO(NA,NA),DKJ(KM),FIN(NLAM,NA,KM),FOUT(KM,NLAM,NA)
       COMPLEX FB(NLAM,KM)
       INTEGER IA,I,K
@@ -2434,12 +2436,12 @@ C  without stored factors): FIN(lam,i,k) for i->J, FOUT(k,lam,l) for J->l.
         I=LIST(IA)
         IF(I.NE.J) THEN
           CALL EDGEDP_BOND(1,STH(I,J),SPH(I,J),SRHO(I,J),SR(I,J),LMJ,
-     &N_RA(JT),NLAM,KM,FB)
+     &N_RA(JT),NLAM,KM,THR,PHR,FB)
           DO K=1,KM
             FIN(:,I,K)=FB(:,K)
           ENDDO
           CALL EDGEDP_BOND(2,STH(J,I),SPH(J,I),SRHO(J,I),SR(J,I),LMJ,
-     &N_RA(ATY(I)),NLAM,KM,FB)
+     &N_RA(ATY(I)),NLAM,KM,THR,PHR,FB)
           DO K=1,KM
             FOUT(K,:,I)=FB(:,K)*DKJ(K)
           ENDDO
@@ -2497,5 +2499,54 @@ C  emitter are non-zero).
           ENDDO
         ENDDO
       ENDDO
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE EDGEDP_REFDIR(NA,NL,LIST,SX,SY,SZ,SR,THR,PHR,CMAX)
+C  Pick a deterministic reference direction (THR,PHR) minimizing
+C  max |u . r_hat| across all bonds in the cluster so that no Euler
+C  rotation is near 0 or pi for any crystal orientation.
+      IMPLICIT NONE
+      INTEGER NA,NL,LIST(NA)
+      REAL SX(NA,NA),SY(NA,NA),SZ(NA,NA),SR(NA,NA),THR,PHR,CMAX
+      INTEGER KC,IA,IB,I,J
+      REAL THC,PHC,ZC,UX,UY,UZ,CM,D,BEST
+      THR=1.2345
+      PHR=0.5678
+      CMAX=0.
+      IF(NL.LE.1) RETURN
+      BEST=2.
+      DO KC=1,16
+        IF(KC.EQ.1) THEN
+          THC=1.2345
+          PHC=0.5678
+        ELSE
+          ZC=1.0-(FLOAT(KC-1)-0.5)/16.0
+          THC=ACOS(ZC)
+          PHC=MOD(FLOAT(KC-1)*2.3999632,6.2831853)
+        ENDIF
+        UX=SIN(THC)*COS(PHC)
+        UY=SIN(THC)*SIN(PHC)
+        UZ=COS(THC)
+        CM=0.
+        DO IA=1,NL
+          I=LIST(IA)
+          DO IB=1,NL
+            J=LIST(IB)
+            IF(I.NE.J.AND.SR(I,J).GT.1.E-6) THEN
+              D=ABS((SX(I,J)*UX+SY(I,J)*UY+SZ(I,J)*UZ)/SR(I,J))
+              IF(D.GT.CM) CM=D
+            ENDIF
+          ENDDO
+        ENDDO
+        IF(CM.LT.BEST) THEN
+          BEST=CM
+          THR=THC
+          PHR=PHC
+        ENDIF
+      ENDDO
+      CMAX=BEST
       RETURN
       END
