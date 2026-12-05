@@ -1,0 +1,31 @@
+{
+  "title": "MsSpec Factorised Edge Recursion (msspec_fast_SE): O(N^2) Multiple-Scattering Series Expansion for Photoelectron Diffraction",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Benaissa, Mohammed",
+      "affiliation": "Univ Rennes, CNRS, IPR (Institut de Physique de Rennes), UMR 6251, F-35000 Rennes, France"
+    }
+  ],
+  "license": "GPL-3.0-or-later",
+  "description": "Factorised edge-recursion engine for MsSpec's non-relativistic spin-unpolarised multiple-scattering series expansion in photoelectron diffraction (edgedp.f, pathfast.f, repaired renormalization.f). Regroups all (N-1)^n paths by final directed edge and splits three-atom Rehr-Albers matrices through a collision-free minimax reference axis, reducing per-order cost to O(N^2 N_K N_lambda). Includes 5-tuple crystal bond deduplication, budgeted per-atom slab streaming, raised scattering-order limit (n <= 99), native unfiltered linear renormalisation (G_n, Sigma_n, Z_n, Pi_1), opt-in .oamp complex amplitude export, and self-contained install.sh.",
+  "keywords": [
+    "photoelectron diffraction",
+    "multiple scattering",
+    "series expansion",
+    "Rehr-Albers representation",
+    "edge recursion",
+    "linear renormalisation",
+    "MsSpec",
+    "Fortran",
+    "OpenMP"
+  ],
+  "notes": "Funded by the European Union Horizon Europe MSCA Doctoral Network grant agreement No. 101073486 (EUSpecLab).",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/medmo13/msspec_fast_SE",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
