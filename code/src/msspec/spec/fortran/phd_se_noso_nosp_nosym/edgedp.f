@@ -246,6 +246,7 @@ C
       USE DIM_MOD
       USE APPROX_MOD
       USE COOR_MOD
+      USE C_RENORM_MOD
       USE DEBWAL_MOD
       USE INIT_L_MOD
       USE LINLBD_MOD
@@ -256,6 +257,7 @@ C
       USE TRANS_MOD
       USE VARIA_MOD
       USE PATHFAST_MOD
+      USE RENORM_MOD, ONLY : I_REN
       USE OMP_LIB
       USE OMP_SE_MOD, ONLY : OMP_SE_THREAD_INIT
 C
@@ -316,6 +318,10 @@ C  Factorised recursion (MSSPEC_EDGEDP_FACT=1), no triple table
           CALL EDGEDP_RUN_F(IATL,JE,ZSURF,NTOMP,FDONE)
           IF(FDONE) RETURN
         ENDIF
+      ENDIF
+      IF(I_REN.GE.1) THEN
+        PF_EDGEDP=.FALSE.
+        RETURN
       ENDIF
       IF(PF_NO.GT.1) THEN
         CALL EDGEDP_RUN_G(IATL,JE,ZSURF,NTOMP)
@@ -767,6 +773,7 @@ C
       USE DIM_MOD
       USE APPROX_MOD
       USE COOR_MOD
+      USE C_RENORM_MOD
       USE DEBWAL_MOD
       USE INIT_L_MOD
       USE LINLBD_MOD
@@ -777,6 +784,7 @@ C
       USE TRANS_MOD
       USE VARIA_MOD
       USE PATHFAST_MOD
+      USE RENORM_MOD, ONLY : I_REN
       USE OMP_LIB
       USE OMP_SE_MOD, ONLY : OMP_SE_THREAD_INIT
 C
@@ -923,6 +931,7 @@ C
       USE DIM_MOD
       USE APPROX_MOD
       USE COOR_MOD
+      USE C_RENORM_MOD
       USE DEBWAL_MOD
       USE INIT_L_MOD
       USE LINLBD_MOD
@@ -933,6 +942,7 @@ C
       USE TRANS_MOD
       USE VARIA_MOD
       USE PATHFAST_MOD
+      USE RENORM_MOD, ONLY : I_REN
       USE OMP_LIB
       USE OMP_SE_MOD, ONLY : OMP_SE_THREAD_INIT
       USE EDGEDP_CACHE_MOD
@@ -1448,6 +1458,7 @@ C
       USE DIM_MOD
       USE APPROX_MOD
       USE COOR_MOD
+      USE C_RENORM_MOD
       USE DEBWAL_MOD
       USE INIT_L_MOD
       USE LINLBD_MOD
@@ -1458,6 +1469,7 @@ C
       USE TRANS_MOD
       USE VARIA_MOD
       USE PATHFAST_MOD
+      USE RENORM_MOD, ONLY : I_REN
       USE OMP_LIB
       USE OMP_SE_MOD, ONLY : OMP_SE_THREAD_INIT
 C
@@ -1900,6 +1912,7 @@ C  triple); the caller then runs the triple-table recursion.
       USE DIM_MOD
       USE APPROX_MOD
       USE COOR_MOD
+      USE C_RENORM_MOD
       USE DEBWAL_MOD
       USE INIT_L_MOD
       USE LINLBD_MOD
@@ -1908,6 +1921,7 @@ C  triple); the caller then runs the triple-table recursion.
       USE TRANS_MOD
       USE VARIA_MOD
       USE PATHFAST_MOD
+      USE RENORM_MOD, ONLY : I_REN
       USE OMP_LIB
       IMPLICIT NONE
       INTEGER IATL,JE,NTOMP
@@ -1934,7 +1948,7 @@ C
       DOUBLE PRECISION TOT,EXPCT,DNL,BUDG,BTAB,EDGEDP_BUDGET
       LOGICAL STORE,OK
       INTEGER*8 TC0,TC1,TC2,TC3,TC4,TCR
-      COMPLEX IC,ONEC,ZEROC,OVK,COEF1,CFM,EXP_F,RHO01L,COMPL1
+      COMPLEX IC,ONEC,ZEROC,OVK,COEF1,CFM,EXP_F,RHO01L,COMPL1,WREN
       COMPLEX HLM01(0:NO_ST_M,0:NL_M-1)
       REAL RLM01(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1)
       REAL CTROIS1,PHIJK,TH01L,PHI01L,WM,THR,PHR,CMAX
@@ -2181,6 +2195,8 @@ C  j (SNEW(:,:,j,:)), so threads never write the same element.
 C
       DNL=DBLE(NL-1)
       DO KORD=2,NDIF
+        WREN=ONEC
+        IF(I_REN.GE.1) WREN=C_REN(KORD)
 C  Reach and path count (an edge i->j continues to every l /= j)
         RJ=.FALSE.
         CJ=0.D0
@@ -2308,14 +2324,14 @@ C  Add the order KORD contribution to the PATHFAST buffer (slot 0)
                   LAMJ=LBD(MU,0)
                   DO IROW=1,NR
                     PF_Q(IROW,MU,J,L,0)=PF_Q(IROW,MU,J,L,0)+
-     &SNEW(IROW,LAMJ,J,L)
+     &WREN*SNEW(IROW,LAMJ,J,L)
                   ENDDO
                 ENDDO
               ELSE
                 DO LAMJ=1,NLAM
                   DO IROW=1,NR
                     PF_Q(IROW,LAMJ,J,L,0)=PF_Q(IROW,LAMJ,J,L,0)+
-     &SNEW(IROW,LAMJ,J,L)
+     &WREN*SNEW(IROW,LAMJ,J,L)
                   ENDDO
                 ENDDO
               ENDIF
@@ -2326,6 +2342,7 @@ C$OMP END DO
         DEALLOCATE(WT,T2,FIN,FOUT)
         IF(ALLOCATED(S2)) DEALLOCATE(S2)
 C$OMP END PARALLEL
+        IF(PF_ORD_ON) CALL PATHFAST_FLUSH_ORD(SNEW,KORD,JE)
 C  Swap the state arrays (no copy)
         CALL MOVE_ALLOC(SOLD,STMP)
         CALL MOVE_ALLOC(SNEW,SOLD)

@@ -606,7 +606,7 @@ class SpecParameters(BaseParameters):
             Parameter('eigval_beta', types=float, default=1., fmt='.2f'),
 
             Parameter('calc_no', types=int, limits=[0, 8], default=1, fmt='d'),
-            Parameter('calc_ndif', types=int, limits=[1, 10], default=3,
+            Parameter('calc_ndif', types=int, limits=[1, 99], default=3,
                       fmt='d'),
             Parameter('calc_ispher', types=int, limits=[0, 1], default=1,
                       fmt='d'),
@@ -1441,10 +1441,10 @@ class CalculationParameters(BaseParameters):
             It is only meaningful for the series expansion algorithm.
             Its value is limited to 8 but it is rarely necessary to go beyond
             2 or 3."""),
-            Parameter('scattering_order', types=int, limits=(1, 10), default=3,
+            Parameter('scattering_order', types=int, limits=(1, 99), default=3,
                       doc="""
             The scattering order. Only meaningful for the 'expansion' algorithm.
-            Its value is limited to 10."""),
+            Its value is limited to 99."""),
             Parameter('renormalization_mode', allowed_values=(None, 'G_n', 'Sigma_n',
                                                               'Z_n', 'Pi_1', 'Lowdin'),
 		              types=(type(None), str), default=None,

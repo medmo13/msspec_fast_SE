@@ -38,6 +38,12 @@ Optional controls:
 - `MSSPEC_EDGEDP_MAXGB` (default `1.5`): memory budget in GB for storing distinct-bond factors (or the unfactorised triple table); if exceeded, factors are rebuilt per middle atom at each order instead of stored.
 - `MSSPEC_EDGEDP_STREAM=1`: force on-the-fly per-atom slab reconstruction without caching bond factors.
 - `MSSPEC_EDGEDP_FACT=0` (with `MSSPEC_EDGEDP=1`): select the unfactorised triple-table recursion.
+- `MSSPEC_EDGEDP_ORDER_AMP=/path/to/out.oamp`: write bare unfiltered per-order complex detector amplitudes ($k = 0 \dots n$) in a single factorised pass (without altering the standard solver output).
+
+Convergence acceleration and high-order support:
+- Scattering orders $n > 10$ (up to `99`) are supported natively via `calculation_parameters.scattering_order`.
+- Unfiltered Takatsu (2022) linear series renormalisation (`renormalization_mode` in `{'G_n', 'Sigma_n', 'Pi_1'}` with complex `renormalization_omega`) executes natively inside `EDGEDP_RUN_F` without path-cone filtering or extra `renormalization.f` bugs.
+- Post-processing resummation in `code/src/msspec/resummation.py` (`load_order_amplitudes`, `resum_amplitudes_vector_pade`, `resum_amplitudes_pade`, `resum_amplitudes_wynn`, `resum_amplitudes_renorm`, `optimize_omega_from_eigs`) provides parameter-free amplitude-level simultaneous Vector SVD-Pad\'e, scalar SVD-Pad\'e, and Wynn $\varepsilon$ analytic continuation across spectral-radius divergence without solving eigenvalue problems.
 
 The edge recursion applies inside `phd_se_noso_nosp_nosym` (PED without spin--orbit coupling, spin polarisation, or cluster point-group symmetry) for Rehr--Albers truncation orders $1 \le N_{\mathrm{RA}} \le 8$, scattering orders $\ge 2$, no path-level filters, and either rigid-lattice $T$-matrices or thermally averaged $T$-matrices (`averaged_tl`). Whenever an unsupported option is requested, MsSpec automatically falls back to path-by-path summation and prints the reason.
 

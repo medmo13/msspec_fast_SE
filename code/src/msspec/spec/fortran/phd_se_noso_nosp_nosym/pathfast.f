@@ -32,13 +32,17 @@ C
         IMPLICIT NONE
         LOGICAL :: PF_ON = .FALSE.
         LOGICAL :: PF_EDGEDP = .FALSE.
+        LOGICAL :: PF_ORD_ON = .FALSE.
         INTEGER :: PF_NROW = 0
         INTEGER :: PF_NO = 1
         INTEGER :: PF_NLAM = 3
         INTEGER :: PF_NAT = 0
         INTEGER :: PF_NTHREADS = 1
+        INTEGER :: PF_ORD_MAX = 0
         INTEGER :: PF_ROWOFF(0:20)
+        CHARACTER(LEN=512) :: PF_ORD_FILE = ''
         COMPLEX, ALLOCATABLE, DIMENSION(:,:,:,:,:) :: PF_Q
+        COMPLEX, ALLOCATABLE, DIMENSION(:,:,:,:) :: PF_TAU_ORD
         COMPLEX, ALLOCATABLE, DIMENSION(:,:,:) :: PF_R1
         COMPLEX, ALLOCATABLE, DIMENSION(:,:) :: PF_RHO
         REAL, ALLOCATABLE, DIMENSION(:,:) :: PF_TH, PF_PH
@@ -52,19 +56,24 @@ C
       SUBROUTINE PATHFAST_INIT(NAT,NPATHP_,I_REN_,I_CP_,NO_,IJ_,NPROT_)
 C
       USE DIM_MOD
+      USE APPROX_MOD, ONLY : NDIF
       USE INIT_L_MOD
       USE RA_MOD
       USE PATHFAST_MOD
       USE OMP_LIB
 C
       INTEGER NAT,NPATHP_,I_REN_,I_CP_,NO_,IJ_,NPROT_,NTHREAD
-      INTEGER LF,JT,NR,TREAD,NSLOT,ENVL,ENVST
+      INTEGER LF,JT,NR,TREAD,NSLOT,ENVL,ENVST,ORDLEN,ORDSTAT
       CHARACTER*8 SETTING,ENVS
+      CHARACTER*512 ORDENV
       INTEGER SLEN,SSTAT
       CHARACTER*64 PF_MSG
 C
       PF_MSG='PATHFAST regrouping: OFF (env)'
       PF_ON=.FALSE.
+      PF_ORD_ON=.FALSE.
+      PF_ORD_MAX=0
+      PF_ORD_FILE=''
       SETTING='1'
       CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_PATHFAST',SETTING,SLEN,
      &SSTAT)
@@ -76,10 +85,6 @@ C
       ENDIF
       IF(NPATHP_.NE.0) THEN
         WRITE(PF_MSG,9001) NPATHP_
-        GOTO 999
-      ENDIF
-      IF(I_REN_.NE.0) THEN
-        PF_MSG='PATHFAST regrouping: OFF I_REN!=0'
         GOTO 999
       ENDIF
       IF(I_CP_.NE.0) THEN
@@ -153,6 +158,16 @@ C  (PATHFAST_GROW restores one per thread if path enumeration runs).
       PF_USED=.FALSE.
       PF_FIRST_T=0
       PF_ON=.TRUE.
+      CALL GET_ENVIRONMENT_VARIABLE('MSSPEC_EDGEDP_ORDER_AMP',ORDENV,
+     &ORDLEN,ORDSTAT)
+      IF(ALLOCATED(PF_TAU_ORD)) DEALLOCATE(PF_TAU_ORD)
+      IF(ORDSTAT.EQ.0.AND.ORDLEN.GE.1) THEN
+        ALLOCATE(PF_TAU_ORD(LINMAX,LINFMAX,NAT,1:NDIF))
+        PF_TAU_ORD=(0.,0.)
+        PF_ORD_MAX=NDIF
+        PF_ORD_FILE=TRIM(ORDENV)
+        PF_ORD_ON=.TRUE.
+      ENDIF
       PF_MSG='PATHFAST regrouping: ON'
       PRINT '(A,I3,A,I3,A,I3,A,I4,A,F10.2,A)','PATHFAST buffers: NO=',
      &NO_,' NLAM=',PF_NLAM,' NROW=',NR,' atoms=',NAT,' PF_Q MB total ',
@@ -288,6 +303,7 @@ C
       DO JSC=2,JORDP
         COEF=COEF*CEXDW(JSC)
       ENDDO
+      IF(I_REN.GE.1) COEF=COEF*C_REN(JORDP)
 C
 C  L-independent part H of the chain (same construction as in PATHOP)
 C
@@ -454,6 +470,7 @@ C
       DO JSC=2,JORDP
         COEF=COEF*CEXDW(JSC)
       ENDDO
+      IF(I_REN.GE.1) COEF=COEF*C_REN(JORDP)
 C
 C  L-independent part H of the chain (same construction as in PATHOP)
 C
@@ -852,5 +869,104 @@ C
         ENDDO
       ENDDO
 C
+      RETURN
+      END
+C
+C=======================================================================
+C
+      SUBROUTINE PATHFAST_FLUSH_ORD(SBUF,KORD,JE)
+C
+C  Flush single-order edge buffer SBUF(:,:,KAT,JAT) into
+C  PF_TAU_ORD(:,:,JAT,KORD) using the general LBD(MUJ2,NUJ) layout.
+C
+      USE DIM_MOD
+      USE APPROX_MOD
+      USE INIT_L_MOD
+      USE LINLBD_MOD
+      USE ROT_MOD
+      USE TLDW_MOD
+      USE TRANS_MOD
+      USE VARIA_MOD
+      USE PATHFAST_MOD
+      USE DJCACHE_MOD
+      USE OMP_LIB
+C
+      INTEGER KORD,JE
+      COMPLEX SBUF(PF_NROW,PF_NLAM,PF_NAT,PF_NAT)
+      INTEGER NTF,JAT,KAT,JTYP,LMJ,LF,ILF,MFS,IROW,INDF,LJ,ILJ
+      INTEGER NUJMX,MJS,NUJ,MUJMX,MUJ2,LAMJ
+      COMPLEX, ALLOCATABLE, DIMENSION(:,:) :: HLMIJ
+      REAL, ALLOCATABLE, DIMENSION(:,:,:) :: RLMIJ
+      COMPLEX RHOIJ,EXP_J,EJ(-NL_M:NL_M),TLJ,SUMQ,SUMN,ONEC
+      REAL THIJ,PHIIJ,PI
+      DATA PI /3.141593/
+C
+      IF(.NOT.PF_ORD_ON) RETURN
+      IF((KORD.LT.2).OR.(KORD.GT.PF_ORD_MAX)) RETURN
+      ONEC=(1.,0.)
+      NTF=OMP_GET_MAX_THREADS()
+      IF(DJCACHE_ON.EQ.1) THEN
+        IF(ALLOCATED(DJCACHE_HIT)) NTF=MIN(NTF,SIZE(DJCACHE_HIT))
+      ENDIF
+C$OMP PARALLEL NUM_THREADS(NTF) DEFAULT(SHARED)
+C$OMP& PRIVATE(JAT,KAT,JTYP,LMJ,RHOIJ,THIJ,PHIIJ,EXP_J,EJ,MUJ2)
+C$OMP& PRIVATE(RLMIJ,HLMIJ,LAMJ,IROW,LF,ILF,MFS,INDF,LJ,ILJ,TLJ)
+C$OMP& PRIVATE(NUJMX,MJS,SUMQ,NUJ,MUJMX,SUMN)
+      ALLOCATE(RLMIJ(1-NL_M:NL_M-1,1-NL_M:NL_M-1,0:NL_M-1))
+      ALLOCATE(HLMIJ(0:NO_ST_M,0:NL_M-1))
+C$OMP DO SCHEDULE(DYNAMIC)
+      DO JAT=1,PF_NAT
+        DO KAT=1,PF_NAT
+          IF(.NOT.PF_USED(KAT,JAT)) CYCLE
+          IF(ALL(SBUF(:,:,KAT,JAT).EQ.(0.,0.))) CYCLE
+          JTYP=PF_JT(KAT,JAT)
+          LMJ=LMAX(JTYP,JE)
+          RHOIJ=PF_RHO(KAT,JAT)
+          THIJ=PF_TH(KAT,JAT)
+          PHIIJ=PF_PH(KAT,JAT)
+          EXP_J=CEXP((0.,-1.)*(PHIIJ-PI))
+          EJ(0)=ONEC
+          DO MJS=1,LMJ
+            EJ(MJS)=EJ(MJS-1)*EXP_J
+            EJ(-MJS)=CONJG(EJ(MJS))
+          ENDDO
+          CALL DJMN2(-THIJ,RLMIJ,LMJ,1)
+          CALL POLHAN(ISPHER,NO,LMJ,RHOIJ,HLMIJ)
+          DO LF=LF1,LF2,ISTEP_LF
+            ILF=LF*LF+LF+1
+            DO MFS=-LF,LF
+              IROW=PF_ROWOFF(LF)+MFS+LF+1
+              INDF=ILF+MFS
+              DO LJ=0,LMJ
+                ILJ=LJ*LJ+LJ+1
+                IF(ISPEED.EQ.1) THEN
+                  TLJ=TL(LJ,1,JTYP,JE)
+                ELSE
+                  TLJ=TLT(LJ,1,JTYP,JE)
+                ENDIF
+                NUJMX=MIN(LJ,NO/2)
+                DO MJS=-LJ,LJ
+                  SUMQ=(0.,0.)
+                  DO NUJ=0,NUJMX
+                    MUJMX=MIN(LJ,NO-NUJ-NUJ)
+                    SUMN=(0.,0.)
+                    DO MUJ2=-MUJMX,MUJMX
+                      LAMJ=LBD(MUJ2,NUJ)
+                      SUMN=SUMN+SBUF(IROW,LAMJ,KAT,JAT)*
+     &RLMIJ(MUJ2,MJS,LJ)
+                    ENDDO
+                    SUMQ=SUMQ+SUMN*HLMIJ(NUJ,LJ)
+                  ENDDO
+                  PF_TAU_ORD(ILJ+MJS,INDF,JAT,KORD)=
+     &PF_TAU_ORD(ILJ+MJS,INDF,JAT,KORD)+TLJ*EJ(MJS)*SUMQ
+                ENDDO
+              ENDDO
+            ENDDO
+          ENDDO
+        ENDDO
+      ENDDO
+C$OMP END DO
+      DEALLOCATE(RLMIJ,HLMIJ)
+C$OMP END PARALLEL
       RETURN
       END

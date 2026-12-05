@@ -50,6 +50,7 @@ C
       USE VALIN_MOD , PHLUM => PHILUM
       USE VALIN_AV_MOD
       USE VALFIN_MOD
+      USE PATHFAST_MOD
 C
       REAL NPATH1(0:NDIF_M),NOPA
       REAL LUM(3),AXE(3),EPS(3),DIRLUM(3),E_PH(NE_M)
@@ -78,6 +79,11 @@ C
 C
       CHARACTER*24 OUTFILE
       CHARACTER*24 AMPFILE
+      INTEGER ORD_IU,KORD_I
+      LOGICAL ORD_FIRST,ORD_OPEN
+      COMPLEX R2B
+      COMPLEX*16, ALLOCATABLE :: AMP_ORD1(:)
+      COMPLEX*16 SL0O,SLFO1,SLJO,SMJO
 C
       DATA PI,PIS180,CONV /3.141593,0.017453,0.512314/
       DATA FINSTRUC,CVECT,SMALL /0.007297,1.0,0.0001/
@@ -86,6 +92,8 @@ C
       ALGO2='  '
       ALGO3='  '
       ALGO4='  '
+      ORD_FIRST=.TRUE.
+      ORD_OPEN=.FALSE.
 C
       I_DIR=0
       NSET=1
@@ -497,7 +505,30 @@ C
          CALL PATHFAST_INIT(NTCLU,NPATHP,I_REN,I_CP,NO,IJ,N_PROT)
          CALL FINDPATHS(ND,NTYPEM,JATLEM,I_CP,R,XR,YR,ZR,RHOMI,THMI,PHMI
      &,ZSURF,JPOS,PW,JE,FREF,DIJ,TAU)
+         IF(PF_ORD_ON.AND.PF_EDGEDP) THEN
+           PF_TAU_ORD(:,:,:,1)=TAU(:,:,:)
+           IF(I_REN.GE.1) THEN
+             IF(ABS(C_REN(1)).GT.1.E-12) THEN
+               PF_TAU_ORD(:,:,:,1)=PF_TAU_ORD(:,:,:,1)/C_REN(1)
+             ENDIF
+           ENDIF
+         ENDIF
          CALL PATHFAST_FLUSH(TAU,JE)
+         IF(PF_ORD_ON.AND.PF_EDGEDP) THEN
+           IF(ORD_FIRST) THEN
+             OPEN(NEWUNIT=ORD_IU,FILE=TRIM(PF_ORD_FILE),
+     &STATUS='REPLACE',ACTION='WRITE')
+             WRITE(ORD_IU,'(A,I4,A,I3,A,I3,A,I5,A,I2)') '# NDIF ',
+     &PF_ORD_MAX,' LI ',LI,' NEPS ',NEPS,' NDIR ',NDIR,' IDICHR ',
+     &IDICHR
+             ORD_FIRST=.FALSE.
+           ELSE
+             OPEN(NEWUNIT=ORD_IU,FILE=TRIM(PF_ORD_FILE),STATUS='OLD',
+     &POSITION='APPEND',ACTION='WRITE')
+           ENDIF
+           ORD_OPEN=.TRUE.
+           ALLOCATE(AMP_ORD1(0:PF_ORD_MAX))
+         ENDIF
          IF(NPATHP.EQ.0) GOTO 15
          IF(NSCAT.GT.1) THEN
            XPATOT=REAL((DFLOAT(NSCAT)**DFLOAT(NDIF+1) -1.D0)/DFLOAT(NSCA
@@ -905,6 +936,7 @@ C
               SJDIF_1=ZEROC
               SJDIR_2=ZEROC
               SJDIF_2=ZEROC
+              IF(ORD_OPEN) AMP_ORD1=(0.D0,0.D0)
 C
 C    Calculation of the direct emission (used a a reference for the
 C      output), which is not contained in the calculation of TAU
@@ -918,6 +950,7 @@ C
                 ELSE
                   R2=TLT(LF,1,1,JE)
                 ENDIF
+                R2B=R2
                 IF(I_REN.GE.1) R2=R2*C_REN(0)
                 DO MF=-LF,LF
                   MR=2+MF-MI
@@ -926,6 +959,10 @@ C
                   IF((MF.LT.MI-1).OR.(MF.GT.MI+1)) GOTO 444
                   IF((INITL.EQ.0).AND.(MF.NE.MI)) GOTO 444
                   SJDIR_1=SJDIR_1+YLME(LF,MF)*ATTSE*MLIL0(1,MI,LMR)*R2
+                  IF(ORD_OPEN) THEN
+                    AMP_ORD1(0)=AMP_ORD1(0)+DCMPLX(YLME(LF,MF))*
+     &DCMPLX(ATTSE)*DCMPLX(MLIL0(1,MI,LMR))*DCMPLX(R2B)
+                  ENDIF
                   IF(IDICHR.GE.1) THEN
                     SJDIR_2=SJDIR_2+YLME(LF,MF)*ATTSE*MLIL0(2,MI,LMR)*R2
      &
@@ -948,6 +985,25 @@ C
                   SJDIF_1=SJDIF_1+SL0DIF*MLIL0(1,MI,LMR)
                   IF(IDICHR.GE.1) THEN
                     SJDIF_2=SJDIF_2+SL0DIF*MLIL0(2,MI,LMR)
+                  ENDIF
+                  IF(ORD_OPEN) THEN
+                    DO KORD_I=1,PF_ORD_MAX
+                      SL0O=(0.D0,0.D0)
+                      DO L0=0,LME
+                        IL0=L0*L0+L0+1
+                        SL0O=SL0O+DCMPLX(YLME(L0,0))*
+     &DCMPLX(PF_TAU_ORD(IL0,INDF,1,KORD_I))
+                        DO M0=1,L0
+                          IND01=IL0+M0
+                          IND02=IL0-M0
+                          SL0O=SL0O+(DCMPLX(YLME(L0,M0))*
+     &DCMPLX(PF_TAU_ORD(IND01,INDF,1,KORD_I))+DCMPLX(YLME(L0,-M0))*
+     &DCMPLX(PF_TAU_ORD(IND02,INDF,1,KORD_I)))
+                        ENDDO
+                      ENDDO
+                      AMP_ORD1(KORD_I)=AMP_ORD1(KORD_I)+
+     &SL0O*DCMPLX(MLIL0(1,MI,LMR))*DCMPLX(ATTSE)
+                    ENDDO
                   ENDIF
  444              CONTINUE
                 ENDDO
@@ -1050,6 +1106,42 @@ C
                 IF(IDICHR.GE.1) THEN
                   SJDIF_2=SJDIF_2+SLF_2*ATT_M
                 ENDIF
+                IF(ORD_OPEN) THEN
+                  DO KORD_I=1,PF_ORD_MAX
+                    SLFO1=(0.D0,0.D0)
+                    DO LF=LF1,LF2,ISTEP_LF
+                      LR=1+(1+LF-LI)/2
+                      LRR=3*(LR-1)
+                      ILF=LF*LF+LF+1
+                      DO MF=-LF,LF
+                        MR=2+MF-MI
+                        INDF=ILF+MF
+                        IF((MF.LT.MI-1).OR.(MF.GT.MI+1)) CYCLE
+                        IF((INITL.EQ.0).AND.(MF.NE.MI)) CYCLE
+                        LMR=LRR+MR
+                        SLJO=(0.D0,0.D0)
+                        DO LJ=0,LMJ
+                          ILJ=LJ*LJ+LJ+1
+                          SMJO=DCMPLX(YLMR(LJ,0))*
+     &DCMPLX(PF_TAU_ORD(ILJ,INDF,JATL,KORD_I))
+                          IF(LJ.GT.0) THEN
+                            DO MJ=1,LJ
+                              INDJ1=ILJ+MJ
+                              INDJ2=ILJ-MJ
+                              SMJO=SMJO+(DCMPLX(YLMR(LJ,MJ))*
+     &DCMPLX(PF_TAU_ORD(INDJ1,INDF,JATL,KORD_I))+DCMPLX(YLMR(LJ,-MJ))*
+     &DCMPLX(PF_TAU_ORD(INDJ2,INDF,JATL,KORD_I)))
+                            ENDDO
+                          ENDIF
+                          SLJO=SLJO+SMJO
+                        ENDDO
+                        SLFO1=SLFO1+SLJO*DCMPLX(MLIL0(1,MI,LMR))
+                      ENDDO
+                    ENDDO
+                    AMP_ORD1(KORD_I)=AMP_ORD1(KORD_I)+
+     &SLFO1*DCMPLX(ATT_M)
+                  ENDDO
+                ENDIF
 C
 C     End of the loops over the last atom J
 C
@@ -1074,6 +1166,17 @@ C
                     WRITE(IOUT2,87) JFICH,JPLAN,JEMET,JE,J_FIXED,J_SCAN,
      &JEPS,JDIR,MI,SJDIR_2,SJDIR_2+SJDIF_2
                   ENDIF
+                ENDIF
+                IF(ORD_OPEN) THEN
+                  WRITE(ORD_IU,
+     &'(3I5,3(1X,ES16.8),1X,ES24.15E3,I5,1X,ES16.8,3I5)',
+     &ADVANCE='NO') JPLAN,JEMET,JE,DTHETA,DPHI,ECIN,
+     &DBLE(VKR)*DBLE(CFM),NDIR,W,JEPS,JDIR,MI
+                  DO KORD_I=0,PF_ORD_MAX
+                    WRITE(ORD_IU,'(2(1X,ES24.15E3))',ADVANCE='NO')
+     &DREAL(AMP_ORD1(KORD_I)),DIMAG(AMP_ORD1(KORD_I))
+                  ENDDO
+                  WRITE(ORD_IU,*)
                 ENDIF
 C
 C     Computing the square modulus
@@ -1189,6 +1292,11 @@ C
 C
 C     End of the loop on the energy
 C
+         IF(ORD_OPEN) THEN
+           CLOSE(ORD_IU)
+           ORD_OPEN=.FALSE.
+           DEALLOCATE(AMP_ORD1)
+         ENDIF
          CLOSE(IUI6)
         ENDDO
 C
@@ -1307,6 +1415,7 @@ C
   89  FORMAT(/,4X,'..........................................','........
      &.............................')
 C
-   7  RETURN
+   7  IF(ALLOCATED(PF_TAU_ORD)) DEALLOCATE(PF_TAU_ORD)
+      RETURN
 C
       END

@@ -505,7 +505,7 @@ class _MSCALCULATOR(Calculator):
                'LI_M'       : get_li(self.spec_parameters.extra_level) + 1,
                'NEMET_M'    : 1,
                'NO_ST_M'    : self.spec_parameters.calc_no,
-               'NDIF_M'     : 10,
+               'NDIF_M'     : max(10, int(self.spec_parameters.calc_ndif)),
                'NSO_M'      : 2,
                'NTEMP_M'    : 1,
                'NODES_EX_M' : 3,
