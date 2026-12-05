@@ -3,7 +3,7 @@ PYMAJ    = 3
 PYMIN    = 5
 
 FC       = gfortran
-F2PY     = f2py --f77exec=$(FC) --f90exec=$(FC)
+F2PY     = $(PYTHON_EXE) -m numpy.f2py --f77exec=$(FC) --f90exec=$(FC)
 
 NO_VENV  = 0
 DEBUG    = 0
@@ -56,7 +56,13 @@ F2PYFLAGS_DBG = --debug-capi --debug
 # /!\ DO NOT EDIT BELOW THAT LINE (unlesss you know what you're doing...)      #
 # CORE CONFIGURATION                                                           #
 ################################################################################
-VERSION:=$(shell git describe|sed 's/-\([0-9]\+\)-.*/.dev\1/g')
+VERSION:=$(shell git describe 2>/dev/null | sed 's/-\([0-9]\+\)-.*/.dev\1/g')
+ifeq ($(strip $(VERSION)),)
+  VERSION:=$(shell cat $(dir $(lastword $(MAKEFILE_LIST)))msspec/VERSION 2>/dev/null)
+endif
+ifeq ($(strip $(VERSION)),)
+  VERSION:=4.2.0.post1
+endif
 VENV_PATH := $(INSTALL_PREFIX)/src/msspec_venv_$(VERSION)
 
 
@@ -181,5 +187,5 @@ $(SO_BUILD): $(OBJS) $(MAIN_F) $(GPU_OBJECTS)
 ifneq ($(SO_BUILD),$(SO))
 .PHONY: FORCE_MODE_LINK
 $(SO): $(SO_BUILD) FORCE_MODE_LINK
-	ln -sf $(abspath $(SO_BUILD)) $@
+	ln -sf $(SO_BUILD) $@
 endif

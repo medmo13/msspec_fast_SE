@@ -25,7 +25,7 @@ pybinding:
 	@echo "Building Python binding for phagen and spec..."
 	@+$(MAKE) -C msspec/phagen/fortran all
 	@+$(MAKE) -C msspec/spec/fortran all
-	@echo "$(VERSION)" > msspec/VERSION
+	@test -n "$(VERSION)" && echo "$(VERSION)" > msspec/VERSION || true
 
 
 results: msspec/results.txt

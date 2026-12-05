@@ -8,13 +8,23 @@ Regrouping paths by their last directed bond in the Rehr--Albers separable repre
 
 | Path | Contents |
 |---|---|
+| `install.sh` | Self-contained build, optional `--pip` install, and `--test` verification script |
 | `code/` | MsSpec (Python 3 + Fortran) with the factorised and triple-table edge-recursion solver in `code/src/msspec/spec/fortran/phd_se_noso_nosp_nosym/edgedp.f` and path regrouping in `pathfast.f` |
 | `baselines/` | Baseline path-by-path trees (`vanilla/src` for serial path enumeration, `parallel/` OpenMP overlay, and `make_trees.py` to materialise `work/trees/{vanilla,parallel}/src`) |
 | `examples/` | Reproducible Cu(001) 50-atom test run (`run_example.py`, `compare.py`, `reference/` outputs) comparing enumeration, factorised recursion, and full matrix inversion |
 
 ## Usage
 
-Build the Fortran extensions first (see `code/BUILD_SE.md`), then enable the factorised edge recursion in any standard MsSpec PED script:
+Build the Fortran extensions first (see `code/BUILD_SE.md`), or use the portable installer script from the repository/package root:
+
+```bash
+./install.sh --test          # builds extensions in code/src and verifies against examples/
+./install.sh --pip --test    # also pip-installs msspec (--no-build-isolation --no-deps)
+```
+
+To specify a non-default Python interpreter/venv, set `PYTHON=/path/to/python ./install.sh --pip --test`.
+
+Then enable the factorised edge recursion in any standard MsSpec PED script:
 
 ```bash
 export PYTHONPATH=$PWD/code/src
